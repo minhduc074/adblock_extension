@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Cài đặt — AdBlock VN</title>
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body>
+    <header class="page-header">
+      <div class="brand">
+        <img class="logo" src="../icons/icon48.png" alt="" width="44" height="44" />
+        <div>
+          <h1>AdBlock VN</h1>
+          <p class="subtitle">Quản lý chặn quảng cáo và trình theo dõi</p>
+        </div>
+      </div>
+      <span class="version" id="versionBadge">v1.0.0</span>
+    </header>
+
+    <main>
+      <section class="card">
+        <div class="card-head">
+          <h2>Chung</h2>
+          <span class="pill" id="ruleInfo">Đang tải bộ luật…</span>
+        </div>
+
+        <div class="row">
+          <div class="row-text">
+            <div class="row-title">Bật chặn quảng cáo</div>
+            <div class="row-desc">Tắt để tạm dừng hoàn toàn trên mọi trang.</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="optEnabled" aria-label="Bật chặn quảng cáo" />
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="row">
+          <div class="row-text">
+            <div class="row-title">Chặn yêu cầu mạng</div>
+            <div class="row-desc">Dùng bộ luật EasyList và bộ lọc tùy chỉnh để chặn máy chủ quảng cáo.</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="optNetwork" aria-label="Chặn yêu cầu mạng" />
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="row">
+          <div class="row-text">
+            <div class="row-title">Ẩn phần tử quảng cáo</div>
+            <div class="row-desc">Ẩn các khung, biểu ngữ quảng cáo còn sót lại trên trang.</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="optCosmetic" aria-label="Ẩn phần tử quảng cáo" />
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="row">
+          <div class="row-text">
+            <div class="row-title">Hiện số đã chặn trên biểu tượng</div>
+            <div class="row-desc">Hiển thị số mục đã chặn cho từng tab trên icon tiện ích.</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="optBadge" aria-label="Hiện số đã chặn trên biểu tượng" />
+            <span class="slider"></span>
+          </label>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>Danh sách cho phép</h2>
+          <span class="pill" id="allowCount">0 tên miền</span>
+        </div>
+        <p class="hint">
+          Các trang trong danh sách này sẽ không bị chặn. Mỗi dòng một tên miền, ví dụ
+          <code>example.com</code> sẽ bỏ qua cả <code>www.example.com</code>.
+        </p>
+        <textarea
+          id="allowlistInput"
+          rows="5"
+          spellcheck="false"
+          placeholder="example.com&#10;shop.vn"
+        ></textarea>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>Bộ lọc tùy chỉnh</h2>
+          <span class="pill" id="filterCount">0 dòng</span>
+        </div>
+        <p class="hint">
+          Hỗ trợ cú pháp AdBlock cơ bản. Mỗi dòng một bộ lọc:
+        </p>
+        <ul class="syntax">
+          <li><code>||ads.example.com^</code> — chặn tên miền và tên miền con</li>
+          <li><code>ads.js</code> hoặc <code>/banner/*</code> — chặn theo mẫu URL</li>
+          <li><code>@@||example.com^</code> — cho phép (bỏ chặn) tên miền</li>
+          <li><code>example.com##.quang-cao</code> — ẩn phần tử trên một trang</li>
+          <li><code>##.my-ad-banner</code> — ẩn phần tử trên mọi trang</li>
+          <li><code>||ads.example.com^$domain=site.com|~sub.site.com</code> — giới hạn theo trang gốc</li>
+          <li><code>||track.example^$script,image</code> — giới hạn theo loại tài nguyên</li>
+        </ul>
+        <p class="hint">
+          Dòng bắt đầu bằng <code>!</code> là chú thích. Các tùy chọn nâng cao chưa hỗ trợ
+          (như <code>$third-party</code>, <code>$popup</code>) sẽ bị bỏ qua.
+        </p>
+        <textarea
+          id="filtersInput"
+          rows="10"
+          spellcheck="false"
+          placeholder="||ads.example.com^&#10;@@||example.com^&#10;example.com##.quang-cao&#10;##.my-ad-banner"
+        ></textarea>
+        <div id="filterSummary" class="summary"></div>
+      </section>
+
+      <div class="save-bar">
+        <span id="statusMsg" class="status-msg" role="status" aria-live="polite"></span>
+        <button type="button" class="btn btn-primary" id="saveBtn">Lưu thay đổi</button>
+      </div>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>Thống kê</h2>
+        </div>
+        <div class="stat-line">
+          <div>
+            <div class="row-title">Tổng số mục đã chặn</div>
+            <div class="row-desc">Tính từ lần cài đặt hoặc lần đặt lại gần nhất.</div>
+          </div>
+          <span class="big-number" id="totalBlocked">0</span>
+        </div>
+        <div class="row-actions">
+          <button type="button" class="btn btn-danger" id="resetStatsBtn">Đặt lại thống kê</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>Sao lưu &amp; khôi phục</h2>
+        </div>
+        <p class="hint">Xuất cài đặt, danh sách cho phép và bộ lọc tùy chỉnh ra tệp JSON để sao lưu hoặc chuyển máy.</p>
+        <div class="row-actions">
+          <button type="button" class="btn btn-ghost" id="exportBtn">Xuất tệp JSON</button>
+          <label class="btn btn-ghost file-label">
+            Nhập tệp JSON
+            <input type="file" id="importInput" accept="application/json,.json" hidden />
+          </label>
+        </div>
+        <p class="hint" id="importNote"></p>
+      </section>
+    </main>
+
+    <script src="options.js"></script>
+  </body>
+</html>
