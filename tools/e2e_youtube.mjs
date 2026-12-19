@@ -203,6 +203,44 @@ async function main() {
     assert.ok(contentTime < 5, `content video must not be seeked (currentTime=${contentTime})`);
     console.log('4. Content video not seeked OK:', contentTime.toFixed(2));
 
+    // Simulate a live stream ad: live players report the stream uptime as the
+    // video duration, so the ad skipper must not seek to the end (that makes
+    // YouTube reload the live stream in a loop).
+    await pageCdp.eval(`(() => {
+      const player = document.querySelector('#movie_player');
+      const video = player.querySelector('video');
+      const badge = document.createElement('button');
+      badge.className = 'ytp-live-badge ytp-live-badge-is-livehead ytp-button';
+      badge.id = 'fake-live-badge';
+      badge.textContent = 'LIVE';
+      player.appendChild(badge);
+      video.currentTime = 0;
+    })()`);
+    await sleep(500);
+    await pageCdp.eval(`(() => {
+      const player = document.querySelector('#movie_player');
+      const video = player.querySelector('video');
+      video.pause();
+      video.currentTime = 0;
+      player.classList.add('ad-showing');
+    })()`);
+    await sleep(1200);
+    const liveAd = await pageCdp.eval(`(() => {
+      const player = document.querySelector('#movie_player');
+      const video = player.querySelector('video');
+      const out = { currentTime: video.currentTime, duration: video.duration };
+      player.classList.remove('ad-showing');
+      const badge = document.getElementById('fake-live-badge');
+      if (badge) badge.remove();
+      video.currentTime = 0;
+      return out;
+    })()`);
+    assert.ok(
+      liveAd.currentTime < 5,
+      `live stream must not be seeked to the end (currentTime=${liveAd.currentTime}, duration=${liveAd.duration})`
+    );
+    console.log('5. Live stream ad not seeked OK:', liveAd.currentTime.toFixed(2));
+
     const ytTabId = await swCdp.eval(
       `chrome.tabs.query({}).then((tabs) => { const t = tabs.find((x) => (x.url || '').includes('youtube.com/watch')); return t ? t.id : -1; })`
     );
@@ -212,7 +250,7 @@ async function main() {
       )
     );
     assert.ok(state.counts.total > 0, 'must count blocked items on YouTube');
-    console.log('5. Counters YouTube OK:', JSON.stringify(state.counts));
+    console.log('6. Counters YouTube OK:', JSON.stringify(state.counts));
 
     console.log('E2E YouTube OK');
   } catch (err) {

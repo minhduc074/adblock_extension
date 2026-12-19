@@ -154,7 +154,10 @@
   let observer = null;
   let scanTimer = null;
   let youtubeTimer = null;
+  let lastAdSeekAt = 0;
   const counted = new WeakSet();
+  // Last finite duration seen while no ad was showing, keyed by player element.
+  const contentDurations = new WeakMap();
 
   function stripWww(host) {
     return host.startsWith('www.') && host.length > 4 ? host.slice(4) : host;
@@ -275,16 +278,33 @@
     return YOUTUBE_HOST_RE.test(location.hostname || '');
   }
 
+  function isLiveYouTubePlayer(player) {
+    if (player.querySelector('.ytp-live, .ytp-live-badge-is-livehead')) return true;
+    const badge = player.querySelector('.ytp-live-badge');
+    if (!badge) return false;
+    try {
+      return getComputedStyle(badge).display !== 'none';
+    } catch {
+      return false;
+    }
+  }
+
   // Skip YouTube video ads: seek the ad video to the end and click the skip button if present.
   function skipYouTubeAds() {
     if (!isYouTubeFrame() || !shouldRun()) return;
     const player = document.querySelector('#movie_player, .html5-video-player');
     if (!player) return;
+    const video = player.querySelector('video.html5-main-video') || player.querySelector('video');
     const adShowing =
       player.classList.contains('ad-showing') ||
       player.classList.contains('ad-interrupting') ||
       !!player.querySelector('.ytp-ad-player-overlay');
-    if (!adShowing) return;
+    if (!adShowing) {
+      if (video && Number.isFinite(video.duration) && video.duration > 0) {
+        contentDurations.set(player, video.duration);
+      }
+      return;
+    }
 
     const skipButton = player.querySelector(
       '.ytp-ad-skip-button, .ytp-ad-skip-button-modern, .ytp-skip-ad-button, .ytp-ad-skip-button-container button, button.ytp-skip-ad-button'
@@ -308,13 +328,22 @@
       }
     }
 
-    const video = player.querySelector('video.html5-main-video') || player.querySelector('video');
-    if (!video) return;
+    if (!video || video.ended || video.seeking) return;
     try {
       const duration = video.duration;
-      if (Number.isFinite(duration) && duration > 0 && video.currentTime < duration - 0.1) {
-        video.currentTime = duration;
+      if (!Number.isFinite(duration) || duration <= 0) return;
+      if (video.currentTime >= duration - 0.1) return;
+      // Live streams report the stream uptime as the video duration. Seeking to
+      // it makes YouTube reload the live stream in a loop, so only seek when the
+      // element is playing a separate ad clip (shorter than the live duration).
+      if (isLiveYouTubePlayer(player)) {
+        const contentDuration = contentDurations.get(player) || 0;
+        if (!contentDuration || duration >= contentDuration - 1) return;
       }
+      const now = Date.now();
+      if (now - lastAdSeekAt < 1000) return;
+      lastAdSeekAt = now;
+      video.currentTime = Math.max(0, duration - 0.05);
     } catch {
       // ignore
     }
