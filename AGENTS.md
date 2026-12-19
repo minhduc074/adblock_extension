@@ -5,6 +5,7 @@ No build tooling or runtime dependencies: plain JS + JSON ruleset + PNG icons. U
 
 ## Status
 
+- v1.0.3 (2026-12-19): fix motchill.win layout breakage (no longer hide the rail grid items `.site-rail-ad`/`.site-rail-promo`; hide inner ad slots only) and hide floating `.home-rail-mini-banner` ads.
 - v1.0.2 (2026-12-19): full English UI/docs; added motchill.win support (block `motchill10.app` Revive ad server + `d351izjhjvccs2.cloudfront.net` creatives, hide `.revive-frame`, `[id^="revive-"]`, `section[data-placement][data-slot-w]`, `.site-header-promo`, `.site-footer-promo`, `.site-rail-ad`, `.site-rail-promo`, `.catfish-banner`).
 - v1.0.1 (2026-12-19): YouTube support (masthead/feed/Shorts/player ad selectors + video ad skipping), added `google.com/pagead/` and `google.com.vn/pagead/` filters.
 - v1.0.0 (2026-12-19): DNR network blocking (static EasyList 28,500 rules + dynamic rules from custom filters + allowlist), ad element hiding (content script), popup, options page, stats + badge, JSON backup/restore.
@@ -49,3 +50,4 @@ No build tooling or runtime dependencies: plain JS + JSON ruleset + PNG icons. U
 - Allowlist domains and hostnames both strip the `www.` prefix before comparison (background and content script must stay in sync).
 - Content script: `location.ancestorOrigins` gives the top-level origin inside iframes; `cosmeticRuleApplies` supports `~domain` exclusions.
 - UI text, manifest strings, code comments and docs must stay in English; no emojis in UI/files.
+- motchill.win gotcha: `.site-main-rails` is an `xl:grid` with 120px rail columns; the `<aside>` elements `.site-rail-ad`/`.site-rail-promo` are grid items. Hiding them with `display:none` moves `.site-main-rails__center` into the 120px column and breaks the page. Keep the asides visible and hide their inner ad slots (`.revive-frame`, `section[data-placement][data-slot-w]`) plus `.home-rail-mini-banner` (floating mini ads with red close buttons).

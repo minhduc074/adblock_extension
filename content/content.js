@@ -65,9 +65,8 @@
     'section[data-placement][data-slot-w]',
     '.site-header-promo',
     '.site-footer-promo',
-    '.site-rail-ad',
-    '.site-rail-promo',
     '.catfish-banner',
+    '.home-rail-mini-banner',
     // Ad / recommendation widgets
     '[id^="taboola-"]',
     '.trc_related_container',

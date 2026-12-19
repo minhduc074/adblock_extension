@@ -240,6 +240,7 @@ async function testContentSelectors() {
     '.revive-frame',
     'section[data-placement][data-slot-w]',
     '.catfish-banner',
+    '.home-rail-mini-banner',
     '.site-header-promo',
     'ytd-ad-slot-renderer',
     '.video-ads',
