@@ -102,10 +102,50 @@
     '#ads-container',
   ];
 
+  // Selector danh rieng cho YouTube (feed ads, masthead, player ads, Shorts ads...).
+  const YOUTUBE_SELECTORS = [
+    '#masthead-ad',
+    '#player-ads',
+    'ytd-ad-slot-renderer',
+    'ytd-display-ad-renderer',
+    'ytd-promoted-sparkles-web-renderer',
+    'ytd-promoted-sparkles-text-search-renderer',
+    'ytd-promoted-video-renderer',
+    'ytd-compact-promoted-video-renderer',
+    'ytd-search-pyv-renderer',
+    'ytd-in-feed-ad-layout-renderer',
+    'ytd-companion-slot-renderer',
+    'ytd-carousel-ad-renderer',
+    'ytd-action-companion-ad-renderer',
+    'ytd-banner-promo-renderer',
+    'ytd-statement-banner-renderer',
+    'ytd-rich-item-renderer:has(ytd-ad-slot-renderer)',
+    'ytd-rich-item-renderer:has(ytd-display-ad-renderer)',
+    'ytd-rich-item-renderer:has(ytd-in-feed-ad-layout-renderer)',
+    'ytd-rich-item-renderer:has(ytd-search-pyv-renderer)',
+    'ytd-rich-section-renderer:has(ytd-statement-banner-renderer)',
+    'ytd-reel-video-renderer:has(ytd-ad-slot-renderer)',
+    '.video-ads',
+    '.ytp-ad-module',
+    '.ytp-ad-overlay-container',
+    '.ytp-ad-overlay-slot',
+    '.ytp-ad-image-overlay',
+    '.ytp-ad-text-overlay',
+    '.ytp-ad-player-overlay',
+    '.ytp-ad-player-overlay-layout',
+    '.ytp-ad-persistent-progress-bar-container',
+    'ytd-engagement-panel-section-list-renderer[target-id="engagement-panel-ads"]',
+    'ytd-enforcement-message-view-model',
+    'tp-yt-paper-dialog:has(ytd-enforcement-message-view-model)',
+  ];
+
+  const YOUTUBE_HOST_RE = /(^|\.)(youtube\.com|youtube-nocookie\.com)$/i;
+
   let settings = { ...DEFAULT_SETTINGS };
   let activeSelectors = [];
   let observer = null;
   let scanTimer = null;
+  let youtubeTimer = null;
   const counted = new WeakSet();
 
   function stripWww(host) {
@@ -223,6 +263,61 @@
     }
   }
 
+  function isYouTubeFrame() {
+    return YOUTUBE_HOST_RE.test(location.hostname || '');
+  }
+
+  // Bo qua quang cao video YouTube: tua video quang cao den cuoi + bam nut bo qua neu co.
+  function skipYouTubeAds() {
+    if (!isYouTubeFrame() || !shouldRun()) return;
+    const player = document.querySelector('#movie_player, .html5-video-player');
+    if (!player) return;
+    const adShowing =
+      player.classList.contains('ad-showing') ||
+      player.classList.contains('ad-interrupting') ||
+      !!player.querySelector('.ytp-ad-player-overlay');
+    if (!adShowing) return;
+
+    const skipButton = player.querySelector(
+      '.ytp-ad-skip-button, .ytp-ad-skip-button-modern, .ytp-skip-ad-button, .ytp-ad-skip-button-container button, button.ytp-skip-ad-button'
+    );
+    if (skipButton) {
+      try {
+        skipButton.click();
+      } catch {
+        // bo qua
+      }
+    }
+
+    const closeButton = player.querySelector(
+      '.ytp-ad-overlay-close-button, .ytp-ad-overlay-close-container'
+    );
+    if (closeButton) {
+      try {
+        closeButton.click();
+      } catch {
+        // bo qua
+      }
+    }
+
+    const video = player.querySelector('video.html5-main-video') || player.querySelector('video');
+    if (!video) return;
+    try {
+      const duration = video.duration;
+      if (Number.isFinite(duration) && duration > 0 && video.currentTime < duration - 0.1) {
+        video.currentTime = duration;
+      }
+    } catch {
+      // bo qua
+    }
+  }
+
+  function startYouTubeSkipper() {
+    if (youtubeTimer || !isYouTubeFrame()) return;
+    youtubeTimer = setInterval(skipYouTubeAds, 300);
+    skipYouTubeAds();
+  }
+
   function applyCosmetic() {
     if (!document.documentElement) {
       document.addEventListener('DOMContentLoaded', applyCosmetic, { once: true });
@@ -237,7 +332,8 @@
     const custom = (settings.cosmeticRules || [])
       .filter((rule) => rule && cosmeticRuleApplies(rule, host))
       .map((rule) => rule.selector);
-    activeSelectors = GENERIC_SELECTORS.concat(custom).filter(isSafeSelector);
+    const youtube = isYouTubeFrame() ? YOUTUBE_SELECTORS : [];
+    activeSelectors = GENERIC_SELECTORS.concat(youtube, custom).filter(isSafeSelector);
     const css = activeSelectors.map((selector) => `${selector}{display:none!important}`).join('\n');
     injectStyle(css);
     scheduleScan(0);
@@ -274,5 +370,6 @@
   loadSettings().then(() => {
     applyCosmetic();
     startObserver();
+    startYouTubeSkipper();
   });
 })();

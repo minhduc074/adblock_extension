@@ -92,6 +92,8 @@ const EXTRA_FILTERS = [
   '||youtube.com/pagead/',
   '||youtube.com/ptracking',
   '||youtube.com/get_midroll_info',
+  '||google.com/pagead/',
+  '||google.com.vn/pagead/',
 ];
 
 const DOMAIN_RE = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;

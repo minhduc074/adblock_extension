@@ -5,8 +5,9 @@ Không dùng build tool, không dependency runtime: JS thuần + JSON ruleset + 
 
 ## Trạng thái
 
+- v1.0.1 (2026-12-19): thêm xử lý YouTube (selector ẩn masthead/feed/Shorts/player ads + skipper tua hết quảng cáo video và bấm nút Bỏ qua), thêm filter `google.com/pagead/`, `google.com.vn/pagead/`.
 - v1.0.0 (2026-12-19): chặn mạng DNR (static EasyList 28.500 rule + dynamic rules từ bộ lọc tùy chỉnh + allowlist), ẩn phần tử quảng cáo (content script), popup, trang options, thống kê + badge, sao lưu/khôi phục JSON.
-- Test logic: `node tools/test_logic.mjs` (pass). Chưa chạy được E2E trong Chrome headless vì Chrome 159 branded bỏ `--load-extension`; cần verify thủ công bằng Load unpacked.
+- Test: `node tools/test_logic.mjs`, `node tools/e2e_smoke.mjs`, `node tools/e2e_youtube.mjs` (đều pass 2026-12-19). Chrome branded (159) đã bỏ `--load-extension` nên E2E dùng Chromium của Playwright (`C:/Users/minhd/AppData/Local/ms-playwright/chromium-1208/chrome-win64/chrome.exe`, override bằng `CHROME_PATH`).
 
 ## Cấu trúc & luồng chính
 
@@ -18,7 +19,8 @@ Không dùng build tool, không dependency runtime: JS thuần + JSON ruleset + 
   - Đếm: `onRuleMatchedDebug` (chỉ unpacked) → `recordBlocked(tabId, 'net')`; content script gửi `cosmeticCount` → `recordBlocked(tabId, 'cosmetic')`. Tab counts lưu `chrome.storage.session.tabCounts` (debounce flush 400ms), tổng lưu `chrome.storage.local.stats.totalBlocked`. Reset tab khi `tabs.onUpdated` status `loading`.
   - Message types (popup/options/content → SW): `getPopupState`, `setSettings`, `setSiteAllowed`, `saveOptions`, `resetStats`, `exportData`, `importData`, `cosmeticCount`.
   - Allowlist: `normalizeDomain` bỏ `www.`, chỉ nhận hostname hợp lệ (hoặc `localhost`); match cả tên miền con (`host.endsWith('.' + entry)`).
-- `content/content.js`: đọc settings từ storage (tự cập nhật qua `storage.onChanged`), bỏ qua nếu tắt hoặc trang trong allowlist (dùng hostname top-level qua `location.ancestorOrigins` cho iframe). Inject `<style id="__adblock_vn_style__">` ẩn `GENERIC_SELECTORS` + cosmetic rules tùy chỉnh, MutationObserver quét phần tử mới, gửi delta số phần tử đã ẩn.
+- `content/content.js`: đọc settings từ storage (tự cập nhật qua `storage.onChanged`), bỏ qua nếu tắt hoặc trang trong allowlist (dùng hostname top-level qua `location.ancestorOrigins` cho iframe). Inject `<style id="__adblock_vn_style__">` ẩn `GENERIC_SELECTORS` + `YOUTUBE_SELECTORS` (khi `location.hostname` là youtube.com/youtube-nocookie.com) + cosmetic rules tùy chỉnh, MutationObserver quét phần tử mới, gửi delta số phần tử đã ẩn.
+- YouTube: `skipYouTubeAds()` chạy mỗi 300ms (chỉ khi `isYouTubeFrame()` và `shouldRun()`): khi `#movie_player` có class `ad-showing`/`ad-interrupting` hoặc `.ytp-ad-player-overlay` → click `.ytp-ad-skip-button*`/`.ytp-skip-ad-button`, click nút đóng overlay, set `video.currentTime = video.duration`. Không đặt playbackRate/mute để tránh ảnh hưởng video nội dung.
 - `popup/`: hiển thị trạng thái, toggle master, toggle trang hiện tại, số đã chặn, nút tải lại/cài đặt.
 - `options/`: toggle chung, allowlist, bộ lọc tùy chỉnh (parser AdBlock cơ bản: `||domain^`, mẫu URL, regex `/.../`, `@@` exception, `domain##selector`, `##selector`, `$domain=`, resource type), thống kê, export/import JSON.
 - `tools/build_rules.mjs`: tải EasyList → lọc rule `||domain^` và `@@||domain^` → ưu tiên `CURATED_DOMAINS` + `EXTRA_FILTERS` → lấy mẫu đều phần còn lại cho đủ `MAX_STATIC_RULES = 28500` → ghi `rules/easylist_rules.json` + `rules/build-info.json`. Cache EasyList ở `tools/cache/easylist.txt` (gitignored).
@@ -29,7 +31,8 @@ Không dùng build tool, không dependency runtime: JS thuần + JSON ruleset + 
 
 - Sinh lại bộ luật: `node tools/build_rules.mjs` (thêm `--offline` để dùng cache)
 - Sinh icon: `python tools/make_icons.py`
-- Test: `node tools/test_logic.mjs`
+- Test: `node tools/test_logic.mjs`, `node tools/e2e_smoke.mjs`, `node tools/e2e_youtube.mjs`
+- Chẩn đoán YouTube: `node tools/yt_probe.mjs [url] [waitMs]`
 - Kiểm tra cú pháp: `node --check background/service-worker.js` (tương tự cho content/popup/options JS)
 - Load thử: `chrome://extensions` → Developer mode → Load unpacked → chọn thư mục này.
 

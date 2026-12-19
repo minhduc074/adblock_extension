@@ -4,6 +4,7 @@ Extension Manifest V3 cho Chrome / Edge / Cốc Cốc / Brave, chặn quảng c�
 
 - **Chặn mạng** bằng `declarativeNetRequest` với bộ luật sinh từ **EasyList** (28.500 rule tên miền + các mạng quảng cáo Việt Nam như Admicro, Eclick, AdFlex, Ants).
 - **Ẩn phần tử quảng cáo** (cosmetic filtering) bằng content script: AdSense, iframe mạng quảng cáo, widget Taboola/Outbrain, các khung `.ad-banner`, `.ad-container`…
+- **YouTube**: ẩn quảng cáo masthead/feed/Shorts/companion và tự bỏ qua quảng cáo video (tua hết quảng cáo + bấm nút Bỏ qua khi có), ẩn hộp thoại chặn adblock.
 - **Popup** hiện trạng thái, bật/tắt nhanh toàn bộ hoặc riêng trang hiện tại, số mục đã chặn trên trang và tổng cộng, nút tải lại trang.
 - **Danh sách cho phép** theo tên miền (bỏ qua cả tên miền con).
 - **Bộ lọc tùy chỉnh** theo cú pháp AdBlock cơ bản (chặn/cho phép theo tên miền, mẫu URL, regex, ẩn phần tử theo trang).
@@ -62,7 +63,10 @@ adblock_extension/
 └── tools/
     ├── build_rules.mjs         # Sinh rules/easylist_rules.json từ EasyList
     ├── make_icons.py           # Sinh icon PNG bằng Pillow
-    └── test_logic.mjs          # Test parser, domain, rules, id HTML
+    ├── test_logic.mjs          # Test parser, domain, rules, id HTML
+    ├── e2e_smoke.mjs           # E2E: load extension trong Chromium headless
+    ├── e2e_youtube.mjs         # E2E: selector + cơ chế bỏ qua quảng cáo YouTube
+    └── yt_probe.mjs            # Chẩn đoán trang YouTube
 ```
 
 ## Lệnh phát triển
@@ -76,11 +80,16 @@ python tools/make_icons.py
 
 # Chạy test logic + validate rules + kiểm tra id HTML khớp JS
 node tools/test_logic.mjs
+
+# E2E (cần Chromium của Playwright hoặc đặt CHROME_PATH; bản Chrome thường đã bỏ --load-extension)
+node tools/e2e_smoke.mjs
+node tools/e2e_youtube.mjs   # cần mạng, mở YouTube thật
 ```
 
 ## Giới hạn đã biết
 
 - **Đếm request mạng**: Chrome chỉ cho phép `onRuleMatchedDebug` / `getMatchedRules` với extension unpacked (`declarativeNetRequestFeedback`). Khi chạy unpacked, số đếm gồm cả request mạng bị chặn và phần tử đã ẩn; nếu đóng gói lên store, chặn mạng vẫn hoạt động nhưng số đếm chỉ còn phần tử đã ẩn.
-- **Bộ luật EasyList**: chỉ chuyển các rule cấp tên miền `||domain^` (49.073 rule trong EasyList, chọn đều 28.434 rule để nằm trong hạn mức 30.000 rule tĩnh của Chrome) cộng 59 tên miền ưu tiên + 7 bộ lọc YouTube/Facebook. Rule theo đường dẫn/tùy chọn phức tạp không được chuyển tự động; có thể thêm tay qua bộ lọc tùy chỉnh.
+- **Bộ luật EasyList**: chỉ chuyển các rule cấp tên miền `||domain^` (49.073 rule trong EasyList, chọn đều 28.432 rule để nằm trong hạn mức 30.000 rule tĩnh của Chrome) cộng 59 tên miền ưu tiên + 9 bộ lọc YouTube/Facebook/Google pagead. Rule theo đường dẫn/tùy chọn phức tạp không được chuyển tự động; có thể thêm tay qua bộ lọc tùy chỉnh.
+- **YouTube**: quảng cáo video được bỏ qua bằng cách tua hết video quảng cáo khi player có class `ad-showing` và bấm nút Bỏ qua; YouTube thay đổi DOM thường xuyên nên nếu còn sót quảng cáo, chạy `node tools/e2e_youtube.mjs` để kiểm tra lại selector/cơ chế. Một số dạng quảng cáo (shorts, khảo sát, khuyến mãi trong luồng phát) có thể cần cập nhật selector.
 - **Firefox**: manifest hiện dùng `background.service_worker` và `declarativeNetRequest` theo chuẩn Chrome; chưa chỉnh cho Firefox.
 - Selector ẩn phần tử được chọn lọc vừa phải để hạn chế phá giao diện trang; có thể bổ sung bằng bộ lọc `##selector` của riêng bạn.
