@@ -1,6 +1,6 @@
-// E2E smoke test: load extension vao Chromium headless (Playwright build hoac CHROME_PATH),
-// kiem tra static ruleset, dynamic rules, content script, allowlist, options, popup.
-// Chay: node tools/e2e_smoke.mjs
+// E2E smoke test: load the extension into headless Chromium (Playwright build or CHROME_PATH),
+// check static ruleset, dynamic rules, content script, allowlist, options and popup.
+// Run: node tools/e2e_smoke.mjs
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs/promises';
@@ -88,7 +88,7 @@ async function openTab(url) {
     `http://127.0.0.1:${DEBUG_PORT}/json/new?${encodeURIComponent(url)}`,
     { method: 'PUT' }
   );
-  if (!res.ok) throw new Error('Khong mo duoc tab: HTTP ' + res.status);
+  if (!res.ok) throw new Error('Could not open tab: HTTP ' + res.status);
   return res.json();
 }
 
@@ -149,7 +149,7 @@ async function main() {
           (t) => t.type === 'service_worker' && t.url.endsWith('/background/service-worker.js')
         );
       },
-      { timeout: 15000, label: 'service worker cua extension' }
+      { timeout: 15000, label: 'extension service worker' }
     );
     const extId = new URL(swTarget.url).host;
     console.log('Extension ID:', extId);
@@ -158,18 +158,18 @@ async function main() {
     await swCdp.connect();
     await swCdp.send('Runtime.enable');
 
-    // 1. Static ruleset + dynamic rules ban dau
+    // 1. Static ruleset + dynamic rules initially
     const enabled = await swCdp.eval('chrome.declarativeNetRequest.getEnabledRulesets()');
-    assert.deepEqual(enabled, ['easylist'], 'ruleset easylist phai duoc bat');
+    assert.deepEqual(enabled, ['easylist'], 'easylist ruleset must be enabled');
     const dynCount = await swCdp.eval(
       'chrome.declarativeNetRequest.getDynamicRules().then((r) => r.length)'
     );
-    assert.equal(dynCount, 0, 'dynamic rules ban dau phai rong');
+    assert.equal(dynCount, 0, 'dynamic rules must start empty');
     const manifestName = await swCdp.eval('chrome.runtime.getManifest().name');
     assert.match(manifestName, /AdBlock VN/);
     console.log('1. Static ruleset OK:', enabled);
 
-    // 2. Options page: load + luu bo loc tuy chinh qua UI
+    // 2. Options page: load + save custom filter via UI
     const optionsTarget = await openTab(`chrome-extension://${extId}/options/options.html`);
     const optionsCdp = new Cdp(optionsTarget.webSocketDebuggerUrl);
     extraCdps.push(optionsCdp);
@@ -179,6 +179,10 @@ async function main() {
       async () => /rule/i.test(await optionsCdp.eval("document.getElementById('ruleInfo').textContent")),
       { label: 'options ruleInfo' }
     );
+    await waitFor(
+      async () => await optionsCdp.eval("document.getElementById('optEnabled').checked === true"),
+      { label: 'options form loaded' }
+    );
     await optionsCdp.eval(`(() => {
       const input = document.getElementById('filtersInput');
       input.value = 'blocked-by-filter.js';
@@ -186,13 +190,13 @@ async function main() {
       document.getElementById('saveBtn').click();
     })()`);
     await waitFor(
-      async () => (await optionsCdp.eval("document.getElementById('statusMsg').textContent")).includes('Đã lưu'),
+      async () => (await optionsCdp.eval("document.getElementById('statusMsg').textContent")).toLowerCase().includes('saved'),
       { label: 'options save' }
     );
     const summaryText = await optionsCdp.eval(
       "document.getElementById('filterSummary').textContent"
     );
-    assert.match(summaryText, /1 rule chặn mạng/);
+    assert.match(summaryText, /1 network block rule/);
     console.log('2. Options save OK:', summaryText);
 
     const dynRules = await swCdp.eval(
@@ -203,7 +207,7 @@ async function main() {
     assert.equal(dyn[0].action.type, 'block');
     assert.equal(dyn[0].condition.urlFilter, 'blocked-by-filter.js');
 
-    // 3. Trang test: content script an quang cao + DNR chan script
+    // 3. Test page: content script hides ads + DNR blocks script
     const pageTarget = await openTab(`http://localhost:${PAGE_PORT}/`);
     const pageCdp = new Cdp(pageTarget.webSocketDebuggerUrl);
     extraCdps.push(pageCdp);
@@ -217,28 +221,28 @@ async function main() {
     const styleInjected = await pageCdp.eval(
       "document.getElementById('__adblock_vn_style__') !== null"
     );
-    assert.ok(styleInjected, 'phai inject style an quang cao');
+    assert.ok(styleInjected, 'must inject ad hiding style');
     const adDisplay = await pageCdp.eval(
       "getComputedStyle(document.querySelector('.adsbygoogle')).display"
     );
-    assert.equal(adDisplay, 'none', '.adsbygoogle phai bi an');
+    assert.equal(adDisplay, 'none', '.adsbygoogle must be hidden');
     const bannerDisplay = await pageCdp.eval(
       "getComputedStyle(document.querySelector('.ad-banner')).display"
     );
-    assert.equal(bannerDisplay, 'none', '.ad-banner phai bi an');
+    assert.equal(bannerDisplay, 'none', '.ad-banner must be hidden');
     const normalDisplay = await pageCdp.eval(
       "getComputedStyle(document.getElementById('normal-content')).display"
     );
-    assert.notEqual(normalDisplay, 'none', '#normal-content khong duoc an');
+    assert.notEqual(normalDisplay, 'none', '#normal-content must stay visible');
     const blockedRan = await pageCdp.eval('typeof window.__blockedScriptRan');
-    assert.equal(blockedRan, 'undefined', 'script khop bo loc phai bi chan');
+    assert.equal(blockedRan, 'undefined', 'script matching the filter must be blocked');
     assert.ok(
       !requests.includes('/blocked-by-filter.js'),
-      'server khong duoc nhan request blocked-by-filter.js'
+      'server must not receive blocked-by-filter.js'
     );
     console.log('3. Content script + DNR block OK');
 
-    // 4. Thong ke popup state + badge
+    // 4. Popup state counters + badge
     const tabId = await swCdp.eval(
       `chrome.tabs.query({}).then((tabs) => { const t = tabs.find((x) => (x.url || '').startsWith('http://localhost:${PAGE_PORT}')); return t ? t.id : -1; })`
     );
@@ -259,12 +263,12 @@ async function main() {
         state.counts.cosmetic,
         state.totalBlocked
       );
-      assert.ok(state.counts.net >= 1, 'phai dem duoc request mang bi chan');
-      assert.ok(state.counts.cosmetic >= 2, 'phai dem duoc phan tu da an');
+      assert.ok(state.counts.net >= 1, 'must count blocked network requests');
+      assert.ok(state.counts.cosmetic >= 2, 'must count hidden ad elements');
       assert.equal(state.countMode, 'debug');
     });
 
-    // 5. Allowlist: them localhost -> style go, reload thi script duoc phep chay
+    // 5. Allowlist: add localhost -> style removed, script allowed after reload
     const allowRes = await optionsCdp.eval(
       `chrome.runtime.sendMessage({ type: 'setSiteAllowed', hostname: 'localhost', allowed: true }).then((r) => JSON.stringify(r))`
     );
@@ -280,7 +284,7 @@ async function main() {
     );
     assert.ok(
       dynAfterAllow.some((r) => r.action.type === 'allowAllRequests' && r.condition.urlFilter === '||localhost^'),
-      'phai co rule allowAllRequests cho localhost'
+      'must add allowAllRequests rule for localhost'
     );
     requests.length = 0;
     await pageCdp.send('Page.reload');
@@ -290,15 +294,15 @@ async function main() {
     );
     await sleep(800);
     const allowedRan = await pageCdp.eval('window.__blockedScriptRan');
-    assert.equal(allowedRan, true, 'khi allowlist, script phai chay duoc');
-    assert.ok(requests.includes('/blocked-by-filter.js'), 'server phai nhan request sau khi allowlist');
+    assert.equal(allowedRan, true, 'allowlisted site must load the script');
+    assert.ok(requests.includes('/blocked-by-filter.js'), 'server must receive request after allowlisting');
     const styleAfterReload = await pageCdp.eval(
       "document.getElementById('__adblock_vn_style__') === null"
     );
-    assert.ok(styleAfterReload, 'trang allowlist khong duoc inject style');
+    assert.ok(styleAfterReload, 'allowlisted page must not get the injected style');
     console.log('5. Allowlist OK');
 
-    // 6. Tat master -> disable static ruleset + clear dynamic rules
+    // 6. Master off -> disable static ruleset + clear dynamic rules
     await optionsCdp.eval(`(() => {
       const el = document.getElementById('optEnabled');
       el.checked = false;
@@ -315,14 +319,14 @@ async function main() {
     assert.equal(dynAfterOff, 0);
     console.log('6. Master off OK');
 
-    // 7. Popup render khong loi JS
+    // 7. Popup renders without JS errors
     const popupTarget = await openTab(`chrome-extension://${extId}/popup/popup.html`);
     const popupCdp = new Cdp(popupTarget.webSocketDebuggerUrl);
     extraCdps.push(popupCdp);
     await popupCdp.connect();
     await popupCdp.send('Runtime.enable');
     await waitFor(
-      async () => (await popupCdp.eval("document.getElementById('statusText').textContent")) === 'Đã tắt',
+      async () => (await popupCdp.eval("document.getElementById('statusText').textContent")) === 'Protection off',
       { label: 'popup status' }
     );
     console.log('7. Popup render OK');

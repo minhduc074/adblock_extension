@@ -1,6 +1,6 @@
-// Sinh rules/easylist_rules.json (static DNR ruleset) tu EasyList.
-// Chay: node tools/build_rules.mjs [--offline]
-//   --offline: dung cache tools/cache/easylist.txt (neu co) thay vi tai lai.
+// Generate rules/easylist_rules.json (static DNR ruleset) from EasyList.
+// Run: node tools/build_rules.mjs [--offline]
+//   --offline: use the cached tools/cache/easylist.txt (if present) instead of downloading.
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,12 +12,12 @@ const CACHE_FILE = path.join(__dirname, 'cache', 'easylist.txt');
 const OUT_FILE = path.join(ROOT, 'rules', 'easylist_rules.json');
 const INFO_FILE = path.join(ROOT, 'rules', 'build-info.json');
 
-// Tong so rule static phai nam trong han muc 30.000 rule cua Chrome.
+// Total static rules must stay within Chrome's 30,000-rule budget.
 const MAX_STATIC_RULES = 28500;
 const ALLOW_RULE_ID_BASE = 60000;
 const ALLOW_PRIORITY = 1000;
 
-// Cac domain quang cao / tracker pho bien nhat, luon duoc uu tien.
+// Most common ad / tracker domains, always prioritized.
 const CURATED_DOMAINS = [
   // Google ads
   'doubleclick.net',
@@ -28,7 +28,7 @@ const CURATED_DOMAINS = [
   'google-analytics.com',
   'adservice.google.com',
   'ads.google.com',
-  // Mang quang cao lon
+  // Major ad networks
   'adnxs.com',
   'adsystem.com',
   'amazon-adsystem.com',
@@ -75,15 +75,18 @@ const CURATED_DOMAINS = [
   'scorecardresearch.com',
   'quantserve.com',
   'quantcount.com',
-  // Mang quang cao Viet Nam
+  // Vietnamese ad networks
   'admicro.vn',
   'eclick.vn',
   'adsparc.com',
   'adflex.vn',
   'ants.vn',
+  // Dedicated ad server / creative CDN for motchill.win (Revive Adserver)
+  'motchill10.app',
+  'd351izjhjvccs2.cloudfront.net',
 ];
 
-// Cac urlFilter bo sung (khong phai domain-level).
+// Extra urlFilters (not domain-level).
 const EXTRA_FILTERS = [
   '||facebook.com/tr',
   '||connect.facebook.net/*/fbevents.js',
@@ -104,15 +107,15 @@ async function loadEasyList(offline) {
   if (offline) {
     try {
       const text = await fs.readFile(CACHE_FILE, 'utf8');
-      console.log('Dung cache:', CACHE_FILE);
+      console.log('Using cache:', CACHE_FILE);
       return text;
     } catch {
-      console.warn('Khong co cache, tai tu mang...');
+      console.warn('No cache found, downloading...');
     }
   }
-  console.log('Dang tai EasyList...');
+  console.log('Downloading EasyList...');
   const res = await fetch(EASYLIST_URL);
-  if (!res.ok) throw new Error(`Tai EasyList that bai: HTTP ${res.status}`);
+  if (!res.ok) throw new Error(`Failed to download EasyList: HTTP ${res.status}`);
   const text = await res.text();
   await fs.mkdir(path.dirname(CACHE_FILE), { recursive: true });
   await fs.writeFile(CACHE_FILE, text);
@@ -171,7 +174,7 @@ async function main() {
   const curatedSet = new Set(CURATED_DOMAINS);
   const easyOnly = easyBlocks.filter((d) => !curatedSet.has(d));
 
-  // Uu tien: curated + extra, sau do den EasyList. Neu vuot han muc thi lay mau deu.
+  // Priority: curated + extra, then EasyList. If over budget, sample evenly.
   const reserved = CURATED_DOMAINS.length + EXTRA_FILTERS.length + easyExceptions.length;
   const blockBudget = MAX_STATIC_RULES - EXTRA_FILTERS.length - easyExceptions.length;
   const easySelected = sampleEvenly(easyOnly, Math.max(0, blockBudget - CURATED_DOMAINS.length));
@@ -229,9 +232,9 @@ async function main() {
   };
   await fs.writeFile(INFO_FILE, JSON.stringify(info, null, 2) + '\n');
 
-  console.log('Da ghi', OUT_FILE);
-  console.log('Tong rule:', rules.length, `(block ${blockRuleCount}, allow ${allowRuleCount})`);
-  console.log('EasyList domain rule:', easyBlocks.length, '-> chon', easySelected.length);
+  console.log('Wrote', OUT_FILE);
+  console.log('Total rules:', rules.length, `(block ${blockRuleCount}, allow ${allowRuleCount})`);
+  console.log('EasyList domain rules:', easyBlocks.length, '-> selected', easySelected.length);
   console.log('Reserved budget:', reserved);
 }
 

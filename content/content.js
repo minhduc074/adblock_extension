@@ -10,7 +10,7 @@
     cosmeticRules: [],
   };
 
-  // Selector an phan tu quang cao pho bien (giu danh sach vua phai de khong pha giao dien).
+  // Common ad element selectors (kept moderate to avoid breaking page layouts).
   const GENERIC_SELECTORS = [
     // Google AdSense / Ad Manager
     'ins.adsbygoogle',
@@ -20,7 +20,7 @@
     '[id^="google_ads_"]',
     'div[id^="div-gpt-ad"]',
     '[data-google-query-id]',
-    // Iframe tu cac mang quang cao
+    // Iframes from ad networks
     'iframe[src*="doubleclick.net"]',
     'iframe[src*="googlesyndication.com"]',
     'iframe[src*="googleadservices.com"]',
@@ -53,18 +53,27 @@
     'iframe[src*="adition.com"]',
     'iframe[src*="media.net"]',
     'iframe[src*="zergnet.com"]',
-    // Mang quang cao Viet Nam
+    // Vietnamese ad networks
     'iframe[src*="admicro.vn"]',
     'iframe[src*="eclick.vn"]',
     'iframe[src*="adsparc.com"]',
     'iframe[src*="adflex.vn"]',
     '[id^="admzone"]',
-    // Widget quang cao / goi y
+    // Revive Adserver / ad slot wrappers (motchill.win and other Revive sites)
+    '.revive-frame',
+    '[id^="revive-"]',
+    'section[data-placement][data-slot-w]',
+    '.site-header-promo',
+    '.site-footer-promo',
+    '.site-rail-ad',
+    '.site-rail-promo',
+    '.catfish-banner',
+    // Ad / recommendation widgets
     '[id^="taboola-"]',
     '.trc_related_container',
     'div.OUTBRAIN',
     '[id^="outbrain_widget"]',
-    // Class / id pho bien
+    // Common classes / ids
     '.ad-banner',
     '.ad-container',
     '.ad-wrapper',
@@ -102,7 +111,7 @@
     '#ads-container',
   ];
 
-  // Selector danh rieng cho YouTube (feed ads, masthead, player ads, Shorts ads...).
+  // YouTube-specific selectors (feed ads, masthead, player ads, Shorts ads...).
   const YOUTUBE_SELECTORS = [
     '#masthead-ad',
     '#player-ads',
@@ -165,7 +174,7 @@
         if (host) return stripWww(host);
       }
     } catch {
-      // bo qua
+      // ignore
     }
     return stripWww(location.hostname.toLowerCase());
   }
@@ -258,7 +267,7 @@
         const result = chrome.runtime.sendMessage({ type: 'cosmeticCount', count: added });
         if (result && typeof result.catch === 'function') result.catch(() => {});
       } catch {
-        // extension da reload
+        // extension was reloaded
       }
     }
   }
@@ -267,7 +276,7 @@
     return YOUTUBE_HOST_RE.test(location.hostname || '');
   }
 
-  // Bo qua quang cao video YouTube: tua video quang cao den cuoi + bam nut bo qua neu co.
+  // Skip YouTube video ads: seek the ad video to the end and click the skip button if present.
   function skipYouTubeAds() {
     if (!isYouTubeFrame() || !shouldRun()) return;
     const player = document.querySelector('#movie_player, .html5-video-player');
@@ -285,7 +294,7 @@
       try {
         skipButton.click();
       } catch {
-        // bo qua
+        // ignore
       }
     }
 
@@ -296,7 +305,7 @@
       try {
         closeButton.click();
       } catch {
-        // bo qua
+        // ignore
       }
     }
 
@@ -308,7 +317,7 @@
         video.currentTime = duration;
       }
     } catch {
-      // bo qua
+      // ignore
     }
   }
 

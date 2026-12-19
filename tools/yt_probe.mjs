@@ -1,5 +1,5 @@
-// Probe YouTube trong Chromium headless voi extension da load.
-// Chay: node tools/yt_probe.mjs [url] [waitMs]
+// Probe YouTube in headless Chromium with the extension loaded.
+// Run: node tools/yt_probe.mjs [url] [waitMs]
 import { spawn } from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';

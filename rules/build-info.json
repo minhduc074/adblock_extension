@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-12-19T02:15:02.849Z",
+  "generatedAt": "2026-12-19T02:22:07.558Z",
   "source": "EasyList",
   "easyListVersion": "202612190143",
   "easyListCommit": "6b53803de96a307990f4b2ff1a142fbc41e754b5",
   "easyListDomainRules": 49073,
   "easyListDomainExceptions": 0,
-  "curatedDomains": 59,
+  "curatedDomains": 61,
   "extraFilters": 9,
   "blockRules": 28500,
   "allowRules": 0,

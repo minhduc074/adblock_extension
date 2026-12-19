@@ -1,5 +1,5 @@
-// Test logic service worker + validate rules + kiem tra id HTML khop JS.
-// Chay: node tools/test_logic.mjs
+// Test service worker logic + validate rules + check HTML ids match JS.
+// Run: node tools/test_logic.mjs
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -159,7 +159,7 @@ function testParser(api) {
   assert.equal(blockRules[0].action.type, 'block');
   assert.equal(blockRules[0].condition.urlFilter, '||ads.example.com^');
   const ids = rules.map((r) => r.id);
-  assert.equal(new Set(ids).size, ids.length, 'rule id phai duy nhat');
+  assert.equal(new Set(ids).size, ids.length, 'rule ids must be unique');
 
   // Non-domain exception -> action allow
   const { rules: rules2 } = api.buildDynamicRules({
@@ -167,7 +167,7 @@ function testParser(api) {
     customFilters: '@@||cdn.example.com/lib.js',
   });
   const allowRule = rules2.find((r) => r.action.type === 'allow');
-  assert.ok(allowRule, 'exception theo duong dan phai la action allow');
+  assert.ok(allowRule, 'path exception must use allow action');
   assert.equal(allowRule.condition.urlFilter, '||cdn.example.com/lib.js');
 }
 
@@ -198,17 +198,23 @@ async function testStaticRules() {
   const ids = new Set();
   const validActions = new Set(['block', 'allow', 'allowAllRequests', 'redirect', 'upgradeScheme', 'modifyHeaders']);
   for (const rule of rules) {
-    assert.ok(Number.isInteger(rule.id) && rule.id >= 1, 'id hop le');
-    assert.ok(!ids.has(rule.id), 'id trung: ' + rule.id);
+    assert.ok(Number.isInteger(rule.id) && rule.id >= 1, 'valid id');
+    assert.ok(!ids.has(rule.id), 'duplicate id: ' + rule.id);
     ids.add(rule.id);
-    assert.ok(rule.action && validActions.has(rule.action.type), 'action hop le');
-    assert.ok(rule.condition && (rule.condition.urlFilter || rule.condition.regexFilter), 'co filter');
+    assert.ok(rule.action && validActions.has(rule.action.type), 'valid action');
+    assert.ok(rule.condition && (rule.condition.urlFilter || rule.condition.regexFilter), 'has a filter');
     if (rule.action.type === 'allowAllRequests') {
       assert.ok(rule.condition.resourceTypes && rule.condition.resourceTypes.includes('main_frame'));
     }
   }
   const hasCurated = rules.some((r) => r.condition.urlFilter === '||doubleclick.net^');
-  assert.ok(hasCurated, 'phai co doubleclick.net');
+  assert.ok(hasCurated, 'must include doubleclick.net');
+  for (const filter of ['||motchill10.app^', '||d351izjhjvccs2.cloudfront.net^']) {
+    assert.ok(
+      rules.some((r) => r.condition.urlFilter === filter),
+      `must include ${filter}`
+    );
+  }
   return rules.length;
 }
 
@@ -223,8 +229,22 @@ async function testHtmlIds() {
     const htmlIds = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]));
     const usedIds = [...js.matchAll(/\$\('([^']+)'\)/g)].map((m) => m[1]);
     for (const id of usedIds) {
-      assert.ok(htmlIds.has(id), `${jsRel} dung id "${id}" khong co trong ${htmlRel}`);
+      assert.ok(htmlIds.has(id), `${jsRel} uses id "${id}" which is missing from ${htmlRel}`);
     }
+  }
+}
+
+async function testContentSelectors() {
+  const content = await fs.readFile(path.join(ROOT, 'content', 'content.js'), 'utf8');
+  for (const selector of [
+    '.revive-frame',
+    'section[data-placement][data-slot-w]',
+    '.catfish-banner',
+    '.site-header-promo',
+    'ytd-ad-slot-renderer',
+    '.video-ads',
+  ]) {
+    assert.ok(content.includes(selector), `content.js must include selector ${selector}`);
   }
 }
 
@@ -232,5 +252,6 @@ const api = await loadWorker();
 testParser(api);
 testDomains(api);
 const ruleCount = await testStaticRules();
+await testContentSelectors();
 await testHtmlIds();
-console.log(`OK: parser, domain, ${ruleCount} static rules, HTML id khop JS`);
+console.log(`OK: parser, domains, ${ruleCount} static rules, HTML ids match JS`);

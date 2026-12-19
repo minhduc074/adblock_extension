@@ -1,7 +1,7 @@
 'use strict';
 
 const $ = (id) => document.getElementById(id);
-const numberFmt = new Intl.NumberFormat('vi-VN');
+const numberFmt = new Intl.NumberFormat('en-US');
 
 let state = null;
 
@@ -28,13 +28,13 @@ function updateLineCounts() {
     .value.split(/\r?\n/)
     .map((s) => s.trim())
     .filter(Boolean);
-  $('allowCount').textContent = `${allowLines.length} tên miền`;
+  $('allowCount').textContent = `${allowLines.length} domain${allowLines.length === 1 ? '' : 's'}`;
 
   const filterLines = $('filtersInput')
     .value.split(/\r?\n/)
     .map((s) => s.trim())
     .filter((s) => s && !s.startsWith('!'));
-  $('filterCount').textContent = `${filterLines.length} dòng`;
+  $('filterCount').textContent = `${filterLines.length} line${filterLines.length === 1 ? '' : 's'}`;
 }
 
 function fillForm() {
@@ -46,7 +46,7 @@ function fillForm() {
   $('allowlistInput').value = (settings.allowlist || []).join('\n');
   $('filtersInput').value = settings.customFilters || '';
   $('totalBlocked').textContent = numberFmt.format(state.totalBlocked || 0);
-  $('versionBadge').textContent = `v${state.version || '1.0.0'}`;
+  $('versionBadge').textContent = `v${state.version || '1.0.2'}`;
   updateLineCounts();
 }
 
@@ -58,11 +58,11 @@ async function loadState() {
 async function loadBuildInfo() {
   try {
     const res = await fetch('../rules/build-info.json');
-    if (!res.ok) throw new Error('Không đọc được');
+    if (!res.ok) throw new Error('Failed to read ruleset info');
     const info = await res.json();
-    $('ruleInfo').textContent = `${numberFmt.format(info.totalRules)} rule · EasyList ${info.easyListVersion || ''}`.trim();
+    $('ruleInfo').textContent = `${numberFmt.format(info.totalRules)} rules · EasyList ${info.easyListVersion || ''}`.trim();
   } catch {
-    $('ruleInfo').textContent = 'Bộ luật EasyList đã đóng gói';
+    $('ruleInfo').textContent = 'Bundled EasyList ruleset';
   }
 }
 
@@ -81,10 +81,10 @@ function bindEvents() {
       try {
         const res = await send({ type: 'setSettings', settings: { [key]: el.checked } });
         if (state) state.settings[key] = res.settings[key];
-        setStatus('Đã lưu thay đổi.');
+        setStatus('Changes saved.');
       } catch (err) {
         el.checked = !el.checked;
-        setStatus(err.message || 'Không lưu được', true);
+        setStatus(err.message || 'Could not save', true);
       } finally {
         el.disabled = false;
       }
@@ -97,7 +97,7 @@ function bindEvents() {
   $('saveBtn').addEventListener('click', async () => {
     const btn = $('saveBtn');
     btn.disabled = true;
-    setStatus('Đang lưu…');
+    setStatus('Saving…');
     try {
       const res = await send({
         type: 'saveOptions',
@@ -112,28 +112,28 @@ function bindEvents() {
       });
       state.settings = res.settings;
       const s = res.summary;
-      let summary = `Đã lưu: ${s.blockRules} rule chặn mạng, ${s.exceptionRules} ngoại lệ, ${s.cosmeticRules} rule ẩn phần tử`;
-      if (s.skipped > 0) summary += ` (bỏ qua ${s.skipped} dòng không hỗ trợ)`;
-      if (s.dynamicInvalid > 0) summary += ` — ${s.dynamicInvalid} rule không hợp lệ đã bị bỏ`;
+      let summary = `Saved: ${s.blockRules} network block rule${s.blockRules === 1 ? '' : 's'}, ${s.exceptionRules} exception${s.exceptionRules === 1 ? '' : 's'}, ${s.cosmeticRules} element hide rule${s.cosmeticRules === 1 ? '' : 's'}`;
+      if (s.skipped > 0) summary += ` (skipped ${s.skipped} unsupported line${s.skipped === 1 ? '' : 's'})`;
+      if (s.dynamicInvalid > 0) summary += ` — ${s.dynamicInvalid} invalid rule${s.dynamicInvalid === 1 ? '' : 's'} dropped`;
       setFilterSummary(summary);
-      setStatus('Đã lưu thay đổi.');
+      setStatus('Changes saved.');
       fillForm();
     } catch (err) {
-      setStatus(err.message || 'Không lưu được', true);
+      setStatus(err.message || 'Could not save', true);
     } finally {
       btn.disabled = false;
     }
   });
 
   $('resetStatsBtn').addEventListener('click', async () => {
-    if (!confirm('Đặt lại toàn bộ thống kê đã chặn về 0?')) return;
+    if (!confirm('Reset all blocked statistics to 0?')) return;
     try {
       await send({ type: 'resetStats' });
       state.totalBlocked = 0;
       $('totalBlocked').textContent = '0';
-      setStatus('Đã đặt lại thống kê.');
+      setStatus('Statistics reset.');
     } catch (err) {
-      setStatus(err.message || 'Không đặt lại được', true);
+      setStatus(err.message || 'Could not reset statistics', true);
     }
   });
 
@@ -150,9 +150,9 @@ function bindEvents() {
       link.click();
       link.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      setStatus('Đã xuất tệp sao lưu.');
+      setStatus('Backup file exported.');
     } catch (err) {
-      setStatus(err.message || 'Không xuất được', true);
+      setStatus(err.message || 'Could not export', true);
     }
   });
 
@@ -165,10 +165,10 @@ function bindEvents() {
       const data = JSON.parse(text);
       await send({ type: 'importData', data });
       await loadState();
-      note.textContent = 'Đã nhập cài đặt từ tệp sao lưu.';
-      setStatus('Đã khôi phục từ tệp sao lưu.');
+      note.textContent = 'Settings imported from backup file.';
+      setStatus('Restored from backup file.');
     } catch (err) {
-      note.textContent = 'Nhập thất bại: ' + (err.message || 'tệp không hợp lệ');
+      note.textContent = 'Import failed: ' + (err.message || 'invalid file');
     } finally {
       event.target.value = '';
     }
@@ -181,7 +181,7 @@ async function init() {
   try {
     await loadState();
   } catch (err) {
-    setStatus(err.message || 'Không tải được cài đặt', true);
+    setStatus(err.message || 'Could not load settings', true);
   }
 }
 

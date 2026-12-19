@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "AdBlock VN — Chặn quảng cáo",
-  "version": "1.0.1",
-  "description": "Chặn quảng cáo và trình theo dõi: chặn mạng theo EasyList, ẩn phần tử quảng cáo, danh sách trắng và bộ lọc tùy chỉnh.",
+  "name": "AdBlock VN — Ad Blocker",
+  "version": "1.0.2",
+  "description": "Blocks ads and trackers: EasyList network rules, ad element hiding, allowlist and custom filters.",
   "minimum_chrome_version": "120",
   "permissions": [
     "declarativeNetRequest",

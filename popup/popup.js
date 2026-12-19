@@ -1,7 +1,7 @@
 'use strict';
 
 const $ = (id) => document.getElementById(id);
-const numberFmt = new Intl.NumberFormat('vi-VN');
+const numberFmt = new Intl.NumberFormat('en-US');
 
 let activeTab = null;
 let state = null;
@@ -24,27 +24,27 @@ function render() {
 
   $('masterToggle').checked = !!settings.enabled;
   const status = $('statusText');
-  status.textContent = settings.enabled ? 'Đang bảo vệ' : 'Đã tắt';
+  status.textContent = settings.enabled ? 'Protection on' : 'Protection off';
   status.classList.toggle('on', !!settings.enabled);
 
-  $('siteHost').textContent = supported ? host : 'Không hỗ trợ';
+  $('siteHost').textContent = supported ? host : 'Not supported';
   const siteToggle = $('siteToggle');
   siteToggle.disabled = !supported || !settings.enabled;
   siteToggle.checked = supported && !allowed;
 
-  let hint = 'Đang chặn quảng cáo trên trang này';
-  if (!supported) hint = 'Trang này không được hỗ trợ chặn quảng cáo';
-  else if (!settings.enabled) hint = 'Bật công tắc phía trên để chặn quảng cáo';
-  else if (allowed) hint = 'Đã tạm dừng chặn trên trang này';
+  let hint = 'Blocking ads on this site';
+  if (!supported) hint = 'Ad blocking is not supported on this page';
+  else if (!settings.enabled) hint = 'Turn on protection above to block ads';
+  else if (allowed) hint = 'Paused on this site';
   $('siteHint').textContent = hint;
 
   $('tabCount').textContent = numberFmt.format(supported ? counts.total : 0);
   $('totalCount').textContent = numberFmt.format(totalBlocked || 0);
 
   if (countMode === 'debug') {
-    setNote('Đang chạy unpacked: đếm cả yêu cầu mạng bị chặn và phần tử đã ẩn.');
+    setNote('Running unpacked: counting blocked network requests and hidden ad elements.');
   } else {
-    setNote('Chế độ đếm: phần tử quảng cáo đã ẩn (chặn mạng vẫn hoạt động).');
+    setNote('Counting hidden ad elements only (network blocking is still active).');
   }
 }
 
@@ -61,7 +61,7 @@ async function withBusy(task) {
   try {
     await task();
   } catch (err) {
-    setNote(err && err.message ? err.message : 'Có lỗi xảy ra', true);
+    setNote(err && err.message ? err.message : 'Something went wrong', true);
   }
 }
 

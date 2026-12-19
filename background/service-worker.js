@@ -11,9 +11,9 @@ const DEFAULT_SETTINGS = {
 };
 
 const STATIC_RULESET_ID = 'easylist';
-// Rule static co id < nguong nay la block; rule allow cua static bat dau tu 60000.
+// Static rules with id below this threshold are block rules; static allow rules start at 60000.
 const STATIC_ALLOW_RULE_MIN_ID = 60000;
-// Rule dynamic: block id 1..N, allow id tu 90000 tro len.
+// Dynamic rules: block ids 1..N, allow ids start at 90000.
 const DYNAMIC_ALLOW_RULE_MIN_ID = 90000;
 const MAX_DYNAMIC_BLOCK_RULES = 15000;
 const MAX_DYNAMIC_ALLOW_RULES = 4000;
@@ -136,7 +136,7 @@ function parseOptions(options) {
       result.resourceTypes.push(mapped);
       continue;
     }
-    return null; // option khong ho tro -> bo qua ca dong
+    return null; // unsupported option -> skip the whole line
   }
   return result;
 }
@@ -237,7 +237,7 @@ function buildDynamicRules(settings) {
   const rules = [];
   let nextBlockId = 1;
 
-  // Cho phep (allowlist) uu tien cao nhat.
+  // Allowlist rules take the highest priority.
   const allowHosts = normalizeAllowlist(settings.allowlist).slice(0, MAX_DYNAMIC_ALLOW_RULES);
   let nextAllowId = DYNAMIC_ALLOW_RULE_MIN_ID;
   let allowRuleCount = 0;
@@ -312,7 +312,7 @@ async function applyDynamicRules(rules) {
     await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds, addRules: rules });
     return { added: rules.length, invalid: 0 };
   } catch (err) {
-    // Co rule khong hop le -> them tung rule de bo qua rule loi (chi voi danh sach nho).
+    // Some rule is invalid -> add rules one by one to skip broken ones (small lists only).
     if (rules.length > 800) throw err;
     if (removeRuleIds.length) {
       await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds });
@@ -476,7 +476,7 @@ async function updateBadge(tabId) {
     await chrome.action.setBadgeBackgroundColor({ tabId, color });
     await chrome.action.setBadgeText({ tabId, text });
   } catch {
-    // tab da dong
+    // tab already closed
   }
 }
 
@@ -494,7 +494,7 @@ function resetTab(tabId) {
   scheduleBadge(tabId);
 }
 
-// ---------- DNR match counting (chi hoat dong voi extension unpacked) ----------
+// ---------- DNR match counting (unpacked extensions only) ----------
 
 if (chrome.declarativeNetRequest && chrome.declarativeNetRequest.onRuleMatchedDebug) {
   chrome.declarativeNetRequest.onRuleMatchedDebug.addListener((info) => {
@@ -513,7 +513,7 @@ if (chrome.declarativeNetRequest && chrome.declarativeNetRequest.onRuleMatchedDe
         const tabId = typeof request.tabId === 'number' ? request.tabId : -1;
         recordBlocked(tabId, 'net', 1);
       } catch {
-        // bo qua
+        // ignore
       }
     })();
   });
@@ -610,7 +610,7 @@ async function handleSaveOptions(msg) {
   if (patch.allowlist !== undefined) next.allowlist = normalizeAllowlist(patch.allowlist);
   if (typeof patch.customFilters === 'string') next.customFilters = patch.customFilters;
 
-  // Parse truoc de luu cosmeticRules cho content script.
+  // Parse first so cosmeticRules can be stored for the content script.
   const parsed = parseCustomFilters(next.customFilters);
   next.cosmeticRules = parsed.cosmetic;
 
@@ -642,7 +642,7 @@ async function handleResetStats() {
   try {
     await chrome.storage.session.set({ tabCounts: {} });
   } catch {
-    // bo qua
+    // ignore
   }
   await refreshAllBadges();
   return { ok: true };
@@ -670,7 +670,7 @@ async function handleExportData() {
 async function handleImportData(msg) {
   const data = msg.data;
   if (!data || typeof data !== 'object' || !data.settings) {
-    throw new Error('Tệp sao lưu không hợp lệ');
+    throw new Error('Invalid backup file');
   }
   const current = await getSettings();
   const incoming = data.settings;

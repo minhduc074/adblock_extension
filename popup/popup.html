@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="vi">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -12,11 +12,11 @@
         <img class="logo" src="../icons/icon48.png" alt="" width="38" height="38" />
         <div class="brand-text">
           <h1>AdBlock VN</h1>
-          <p id="statusText" class="status">Đang bảo vệ</p>
+          <p id="statusText" class="status">Protection on</p>
         </div>
       </div>
-      <label class="switch" title="Bật/tắt chặn quảng cáo">
-        <input type="checkbox" id="masterToggle" aria-label="Bật tắt chặn quảng cáo" />
+      <label class="switch" title="Turn ad blocking on or off">
+        <input type="checkbox" id="masterToggle" aria-label="Turn ad blocking on or off" />
         <span class="slider"></span>
       </label>
     </header>
@@ -24,12 +24,12 @@
     <main>
       <section class="card site-card">
         <div class="site-info">
-          <span class="eyebrow">Trang hiện tại</span>
+          <span class="eyebrow">Current site</span>
           <span id="siteHost" class="site-host">—</span>
-          <span id="siteHint" class="site-hint">Đang chặn quảng cáo trên trang này</span>
+          <span id="siteHint" class="site-hint">Blocking ads on this site</span>
         </div>
-        <label class="switch" title="Chặn trên trang này">
-          <input type="checkbox" id="siteToggle" aria-label="Chặn trên trang này" />
+        <label class="switch" title="Block ads on this site">
+          <input type="checkbox" id="siteToggle" aria-label="Block ads on this site" />
           <span class="slider"></span>
         </label>
       </section>
@@ -37,11 +37,11 @@
       <section class="stats">
         <div class="stat">
           <span class="stat-value" id="tabCount">0</span>
-          <span class="stat-label">Đã chặn trang này</span>
+          <span class="stat-label">Blocked on this page</span>
         </div>
         <div class="stat">
           <span class="stat-value" id="totalCount">0</span>
-          <span class="stat-label">Tổng đã chặn</span>
+          <span class="stat-label">Total blocked</span>
         </div>
       </section>
 
@@ -51,7 +51,7 @@
             <path d="M21 12a9 9 0 1 1-2.64-6.36" />
             <polyline points="21 3 21 9 15 9" />
           </svg>
-          Tải lại trang
+          Reload page
         </button>
         <button type="button" class="btn btn-primary" id="optionsBtn">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -62,7 +62,7 @@
             <circle cx="15" cy="12" r="2" fill="currentColor" stroke="none" />
             <circle cx="8" cy="18" r="2" fill="currentColor" stroke="none" />
           </svg>
-          Cài đặt
+          Settings
         </button>
       </div>
 

@@ -1,5 +1,5 @@
-// E2E cho YouTube: kiem tra selector an quang cao + co che tua bo qua quang cao video.
-// Can mang. Chay: node tools/e2e_youtube.mjs
+// YouTube E2E: check ad hiding selectors + video ad skipping.
+// Requires network. Run: node tools/e2e_youtube.mjs
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs/promises';
@@ -136,9 +136,9 @@ async function main() {
     const styleText = await pageCdp.eval(
       "document.getElementById('__adblock_vn_style__').textContent"
     );
-    assert.ok(styleText.includes('ytd-ad-slot-renderer'), 'style phai co selector YouTube');
-    assert.ok(styleText.includes('.video-ads'), 'style phai co .video-ads');
-    assert.ok(styleText.includes('ytd-in-feed-ad-layout-renderer'), 'style phai co feed ad selector');
+    assert.ok(styleText.includes('ytd-ad-slot-renderer'), 'style must include YouTube selectors');
+    assert.ok(styleText.includes('.video-ads'), 'style must include .video-ads');
+    assert.ok(styleText.includes('ytd-in-feed-ad-layout-renderer'), 'style must include feed ad selector');
     console.log('1. YouTube selectors injected OK');
 
     const hiddenCheck = await pageCdp.eval(`(() => {
@@ -150,11 +150,11 @@ async function main() {
       const videoAds = document.querySelector('.video-ads');
       return { display, videoAds: videoAds ? getComputedStyle(videoAds).display : null };
     })()`);
-    assert.equal(hiddenCheck.display, 'none', 'ytd-ad-slot-renderer phai bi an');
-    assert.equal(hiddenCheck.videoAds, 'none', '.video-ads phai bi an');
+    assert.equal(hiddenCheck.display, 'none', 'ytd-ad-slot-renderer must be hidden');
+    assert.equal(hiddenCheck.videoAds, 'none', '.video-ads must be hidden');
     console.log('2. YouTube cosmetic hide OK');
 
-    // Gia lap quang cao video: them class ad-showing + nut bo qua gia.
+    // Simulate a video ad: add ad-showing class + a fake skip button.
     const setup = await pageCdp.eval(`(() => {
       const player = document.querySelector('#movie_player');
       const video = player.querySelector('video');
@@ -180,14 +180,14 @@ async function main() {
         adShowing: player.classList.contains('ad-showing')
       };
     })()`);
-    assert.ok(afterAd.skipClicked, 'phai bam nut bo qua');
+    assert.ok(afterAd.skipClicked, 'skip button must be clicked');
     assert.ok(
       afterAd.currentTime >= afterAd.duration - 1.5,
-      `video quang cao phai duoc tua den cuoi (currentTime=${afterAd.currentTime}, duration=${afterAd.duration})`
+      `ad video must be seeked to the end (currentTime=${afterAd.currentTime}, duration=${afterAd.duration})`
     );
     console.log('3. YouTube ad skip OK:', JSON.stringify(afterAd));
 
-    // Go gia lap: khong duoc tua video noi dung.
+    // Remove simulation: content video must not be seeked.
     await pageCdp.eval(`(() => {
       const player = document.querySelector('#movie_player');
       const video = player.querySelector('video');
@@ -200,8 +200,8 @@ async function main() {
     const contentTime = await pageCdp.eval(
       "document.querySelector('#movie_player video').currentTime"
     );
-    assert.ok(contentTime < 5, `khong duoc tua video noi dung (currentTime=${contentTime})`);
-    console.log('4. Content video khong bi tua OK:', contentTime.toFixed(2));
+    assert.ok(contentTime < 5, `content video must not be seeked (currentTime=${contentTime})`);
+    console.log('4. Content video not seeked OK:', contentTime.toFixed(2));
 
     const ytTabId = await swCdp.eval(
       `chrome.tabs.query({}).then((tabs) => { const t = tabs.find((x) => (x.url || '').includes('youtube.com/watch')); return t ? t.id : -1; })`
@@ -211,7 +211,7 @@ async function main() {
         `getPopupState({ tabId: ${ytTabId}, url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' }).then((s) => JSON.stringify(s))`
       )
     );
-    assert.ok(state.counts.total > 0, 'phai dem duoc muc da chan tren YouTube');
+    assert.ok(state.counts.total > 0, 'must count blocked items on YouTube');
     console.log('5. Counters YouTube OK:', JSON.stringify(state.counts));
 
     console.log('E2E YouTube OK');

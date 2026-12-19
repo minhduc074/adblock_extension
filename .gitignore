@@ -1,4 +1,5 @@
 tools/cache/
+_metadata/
 nul
 .DS_Store
 Thumbs.db

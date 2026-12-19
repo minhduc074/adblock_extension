@@ -1,6 +1,6 @@
-"""Sinh bo icon PNG cho extension tu hinh ve vector don gian.
+"""Generate the PNG icon set for the extension from simple vector shapes.
 
-Chay: python tools/make_icons.py
+Run: python tools/make_icons.py
 """
 from pathlib import Path
 
@@ -25,7 +25,7 @@ def load_font(size: int):
 
 
 def make_master() -> Image.Image:
-    # Nen gradient do san do tu tren xuong duoi, bo goc tron.
+    # Red gradient background from top to bottom, rounded corners.
     bg = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
     top = (239, 83, 80)
     bottom = (183, 28, 28)
@@ -42,7 +42,7 @@ def make_master() -> Image.Image:
 
     draw = ImageDraw.Draw(bg)
 
-    # Khien trang.
+    # White shield.
     shield = [
         (256, 78),
         (388, 126),
@@ -57,11 +57,11 @@ def make_master() -> Image.Image:
     ]
     draw.polygon(shield, fill=(255, 255, 255, 255))
 
-    # Chu "AD" do tren khien.
+    # Red "AD" text on the shield.
     font = load_font(128)
     draw.text((256, 246), "AD", font=font, fill=(198, 40, 40, 255), anchor="mm")
 
-    # Vach chan cheo mau do tren khien.
+    # Red diagonal slash across the shield.
     draw.line([(150, 120), (362, 400)], fill=(229, 57, 53, 255), width=34)
     draw.ellipse([(138, 108), (162, 132)], fill=(229, 57, 53, 255))
     draw.ellipse([(350, 388), (374, 412)], fill=(229, 57, 53, 255))
@@ -76,7 +76,7 @@ def main():
         resized = master.resize((size, size), Image.LANCZOS)
         out = OUT_DIR / f"icon{size}.png"
         resized.save(out)
-        print("Da ghi", out)
+        print("Wrote", out)
 
 
 if __name__ == "__main__":

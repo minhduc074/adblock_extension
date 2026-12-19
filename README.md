@@ -1,95 +1,97 @@
-# AdBlock VN — Extension chặn quảng cáo
+# AdBlock VN — Ad Blocker Extension
 
-Extension Manifest V3 cho Chrome / Edge / Cốc Cốc / Brave, chặn quảng cáo và trình theo dõi theo phong cách AdBlock:
+Manifest V3 extension for Chrome / Edge / Cốc Cốc / Brave that blocks ads and trackers in the spirit of AdBlock:
 
-- **Chặn mạng** bằng `declarativeNetRequest` với bộ luật sinh từ **EasyList** (28.500 rule tên miền + các mạng quảng cáo Việt Nam như Admicro, Eclick, AdFlex, Ants).
-- **Ẩn phần tử quảng cáo** (cosmetic filtering) bằng content script: AdSense, iframe mạng quảng cáo, widget Taboola/Outbrain, các khung `.ad-banner`, `.ad-container`…
-- **YouTube**: ẩn quảng cáo masthead/feed/Shorts/companion và tự bỏ qua quảng cáo video (tua hết quảng cáo + bấm nút Bỏ qua khi có), ẩn hộp thoại chặn adblock.
-- **Popup** hiện trạng thái, bật/tắt nhanh toàn bộ hoặc riêng trang hiện tại, số mục đã chặn trên trang và tổng cộng, nút tải lại trang.
-- **Danh sách cho phép** theo tên miền (bỏ qua cả tên miền con).
-- **Bộ lọc tùy chỉnh** theo cú pháp AdBlock cơ bản (chặn/cho phép theo tên miền, mẫu URL, regex, ẩn phần tử theo trang).
-- **Thống kê** số mục đã chặn, đặt lại được; **sao lưu / khôi phục** cài đặt dạng JSON.
+- **Network blocking** via `declarativeNetRequest` with a ruleset generated from **EasyList** (28,500 domain rules plus major Vietnamese ad networks such as Admicro, Eclick, AdFlex, Ants).
+- **Ad element hiding** (cosmetic filtering) via content script: AdSense, ad network iframes, Taboola/Outbrain widgets, `.ad-banner`, `.ad-container` frames, Revive Adserver slots and more.
+- **YouTube**: hides masthead/feed/Shorts/companion ads, automatically skips video ads (seeks the ad to the end and clicks the Skip button when present) and hides the ad blocker detection dialog.
+- **Popup** shows status, lets you toggle blocking globally or for the current site, shows blocked counts for the page and in total, and has a reload button.
+- **Allowlist** by domain (covers subdomains too).
+- **Custom filters** with basic AdBlock syntax (domain blocking/allow rules, URL patterns, regex, per-site element hiding).
+- **Statistics** with reset; **JSON backup / restore** of settings.
 
-## Cài đặt
+## Install
 
-1. Mở `chrome://extensions` (hoặc `edge://extensions`).
-2. Bật **Chế độ dành cho nhà phát triển** (Developer mode).
-3. Chọn **Tải tiện ích đã giải nén** (Load unpacked) và trỏ tới thư mục `adblock_extension`.
-4. Ghim biểu tượng AdBlock VN lên thanh công cụ để dùng popup.
+1. Open `chrome://extensions` (or `edge://extensions`).
+2. Turn on **Developer mode**.
+3. Click **Load unpacked** and select the `adblock_extension` folder.
+4. Pin the AdBlock VN icon to the toolbar to use the popup.
 
-Sau khi sửa code: bấm nút **Tải lại** (Reload) của extension trong `chrome://extensions`, rồi tải lại trang web đang mở.
+After changing code: click **Reload** on the extension card in `chrome://extensions`, then reload the website.
 
-## Cách dùng
+## Usage
 
-- Bấm icon extension để mở popup:
-  - Công tắc trên cùng: bật/tắt toàn bộ.
-  - Công tắc ở thẻ "Trang hiện tại": chặn hoặc tạm dừng riêng cho trang đang mở (thêm vào danh sách cho phép).
-  - Hai ô số: số mục đã chặn trên trang này và tổng đã chặn.
-  - Nút **Tải lại trang** và **Cài đặt**.
-- Trang **Cài đặt** (Options):
-  - Bật/tắt chặn mạng, ẩn phần tử quảng cáo, hiện số trên icon.
-  - Quản lý danh sách cho phép.
-  - Nhập bộ lọc tùy chỉnh.
-  - Đặt lại thống kê, xuất/nhập tệp sao lưu JSON.
+- Click the extension icon to open the popup:
+  - Top switch: turn everything on or off.
+  - "Current site" switch: block or pause blocking for the open site (adds it to the allowlist).
+  - Two counters: items blocked on this page and total blocked.
+  - **Reload page** and **Settings** buttons.
+- **Settings** page:
+  - Toggle network blocking, ad element hiding and the badge counter.
+  - Manage the allowlist.
+  - Edit custom filters.
+  - Reset statistics, export/import a JSON backup.
 
-### Cú pháp bộ lọc tùy chỉnh
+### Custom filter syntax
 
-| Dòng | Ý nghĩa |
+| Line | Meaning |
 | --- | --- |
-| `\|\|ads.example.com^` | Chặn tên miền và tên miền con |
-| `ads.js`, `/banner/*` | Chặn theo mẫu URL (hỗ trợ `*`, `^`, `\|`, `\|\|`) |
-| `/banner\d+/` | Chặn theo regex (RE2) |
-| `@@\|\|example.com^` | Cho phép (bỏ chặn) tên miền |
-| `example.com##.quang-cao` | Ẩn phần tử trên trang `example.com` |
-| `##.my-ad-banner` | Ẩn phần tử trên mọi trang |
-| `\|\|ads.example.com^$domain=site.com\|~sub.site.com` | Chỉ chặn khi trang gốc thuộc danh sách |
-| `\|\|track.example^$script,image` | Chỉ chặn theo loại tài nguyên |
+| `\|\|ads.example.com^` | Block the domain and its subdomains |
+| `ads.js`, `/banner/*` | Block by URL pattern (supports `*`, `^`, `\|`, `\|\|`) |
+| `/banner\d+/` | Block by regex (RE2) |
+| `@@\|\|example.com^` | Allow (unblock) a domain |
+| `example.com##.ad-box` | Hide an element on `example.com` |
+| `##.my-ad-banner` | Hide an element on every site |
+| `\|\|ads.example.com^$domain=site.com\|~sub.site.com` | Only block when the page origin matches |
+| `\|\|track.example^$script,image` | Only block specific resource types |
 
-- Dòng bắt đầu bằng `!` là chú thích; dòng `[Adblock Plus 2.0]` được bỏ qua.
-- Tùy chọn chưa hỗ trợ (`$third-party`, `$popup`, `$important`…) làm dòng đó bị bỏ qua — số dòng bị bỏ qua hiện ngay dưới ô nhập khi lưu.
+- Lines starting with `!` are comments; `[Adblock Plus 2.0]` lines are ignored.
+- Unsupported options (`$third-party`, `$popup`, `$important`…) make that line get skipped; the number of skipped lines is shown under the input box after saving.
 
-## Cấu trúc
+## Structure
 
 ```
 adblock_extension/
-├── manifest.json               # MV3, khai báo static ruleset + content script + popup/options
-├── background/service-worker.js# DNR rules, allowlist, thống kê, badge, messaging
-├── content/content.js          # Ẩn phần tử quảng cáo + đếm phần tử đã ẩn
-├── popup/                      # Giao diện popup
-├── options/                    # Trang cài đặt
-├── rules/easylist_rules.json   # Static DNR ruleset (sinh tự động, ~28.5k rule)
-├── rules/build-info.json       # Thông tin lần build bộ luật
-├── icons/                      # Icon 16/32/48/128
+├── manifest.json               # MV3, static ruleset + content script + popup/options
+├── background/service-worker.js# DNR rules, allowlist, stats, badge, messaging
+├── content/content.js          # Ad element hiding, YouTube ad skipping, counters
+├── popup/                      # Popup UI
+├── options/                    # Settings page
+├── rules/easylist_rules.json   # Static DNR ruleset (generated, ~28.5k rules)
+├── rules/build-info.json       # Ruleset build metadata
+├── icons/                      # 16/32/48/128 PNG icons
 └── tools/
-    ├── build_rules.mjs         # Sinh rules/easylist_rules.json từ EasyList
-    ├── make_icons.py           # Sinh icon PNG bằng Pillow
-    ├── test_logic.mjs          # Test parser, domain, rules, id HTML
-    ├── e2e_smoke.mjs           # E2E: load extension trong Chromium headless
-    ├── e2e_youtube.mjs         # E2E: selector + cơ chế bỏ qua quảng cáo YouTube
-    └── yt_probe.mjs            # Chẩn đoán trang YouTube
+    ├── build_rules.mjs         # Generate rules/easylist_rules.json from EasyList
+    ├── make_icons.py           # Generate PNG icons with Pillow
+    ├── test_logic.mjs          # Parser, domain, rules and HTML id tests
+    ├── e2e_smoke.mjs           # E2E: load extension in headless Chromium
+    ├── e2e_youtube.mjs         # E2E: YouTube selectors + video ad skipping
+    ├── yt_probe.mjs            # YouTube diagnostics
+    └── site_probe.mjs          # Generic ad diagnostics for any website
 ```
 
-## Lệnh phát triển
+## Development commands
 
 ```bash
-# Sinh lại bộ luật từ EasyList (cần mạng; --offline để dùng cache tools/cache/)
+# Regenerate the ruleset from EasyList (needs network; --offline uses tools/cache/)
 node tools/build_rules.mjs
 
-# Sinh lại icon (cần Python + Pillow)
+# Regenerate icons (needs Python + Pillow)
 python tools/make_icons.py
 
-# Chạy test logic + validate rules + kiểm tra id HTML khớp JS
+# Logic tests + rules validation + HTML id checks
 node tools/test_logic.mjs
 
-# E2E (cần Chromium của Playwright hoặc đặt CHROME_PATH; bản Chrome thường đã bỏ --load-extension)
+# E2E (needs Playwright Chromium or CHROME_PATH; branded Chrome removed --load-extension)
 node tools/e2e_smoke.mjs
-node tools/e2e_youtube.mjs   # cần mạng, mở YouTube thật
+node tools/e2e_youtube.mjs   # needs network, opens real YouTube
 ```
 
-## Giới hạn đã biết
+## Known limitations
 
-- **Đếm request mạng**: Chrome chỉ cho phép `onRuleMatchedDebug` / `getMatchedRules` với extension unpacked (`declarativeNetRequestFeedback`). Khi chạy unpacked, số đếm gồm cả request mạng bị chặn và phần tử đã ẩn; nếu đóng gói lên store, chặn mạng vẫn hoạt động nhưng số đếm chỉ còn phần tử đã ẩn.
-- **Bộ luật EasyList**: chỉ chuyển các rule cấp tên miền `||domain^` (49.073 rule trong EasyList, chọn đều 28.432 rule để nằm trong hạn mức 30.000 rule tĩnh của Chrome) cộng 59 tên miền ưu tiên + 9 bộ lọc YouTube/Facebook/Google pagead. Rule theo đường dẫn/tùy chọn phức tạp không được chuyển tự động; có thể thêm tay qua bộ lọc tùy chỉnh.
-- **YouTube**: quảng cáo video được bỏ qua bằng cách tua hết video quảng cáo khi player có class `ad-showing` và bấm nút Bỏ qua; YouTube thay đổi DOM thường xuyên nên nếu còn sót quảng cáo, chạy `node tools/e2e_youtube.mjs` để kiểm tra lại selector/cơ chế. Một số dạng quảng cáo (shorts, khảo sát, khuyến mãi trong luồng phát) có thể cần cập nhật selector.
-- **Firefox**: manifest hiện dùng `background.service_worker` và `declarativeNetRequest` theo chuẩn Chrome; chưa chỉnh cho Firefox.
-- Selector ẩn phần tử được chọn lọc vừa phải để hạn chế phá giao diện trang; có thể bổ sung bằng bộ lọc `##selector` của riêng bạn.
+- **Network request counting**: Chrome only allows `onRuleMatchedDebug` / `getMatchedRules` for unpacked extensions (`declarativeNetRequestFeedback`). Running unpacked counts both blocked network requests and hidden elements; a store-packed build still blocks network requests but only counts hidden elements.
+- **EasyList ruleset**: only domain-level `||domain^` rules are converted (49,073 EasyList rules, evenly sampled down to 28,430 to fit Chrome's 30,000 static rule budget) plus 61 prioritized domains and 9 YouTube/Facebook/Google pagead filters. Path- or option-specific rules are not converted automatically; add them through custom filters.
+- **YouTube**: video ads are skipped by seeking the ad video to the end when the player has the `ad-showing` class and clicking the Skip button. YouTube changes its DOM often; if ads slip through, run `node tools/e2e_youtube.mjs` to verify selectors and skipping. Some formats (Shorts, surveys, in-stream promos) may need selector updates.
+- **Site-specific ad slots**: `motchill.win` (Revive Adserver on `motchill10.app` + creative CDN) is blocked via static rules and dedicated selectors; other sites can be added to `CURATED_DOMAINS` in `tools/build_rules.mjs` or handled with custom filters.
+- **Firefox**: the manifest uses Chrome-style `background.service_worker` and `declarativeNetRequest`; Firefox is not supported yet.
+- Element hiding selectors are kept moderate to avoid breaking page layouts; add your own with `##selector` filters.
