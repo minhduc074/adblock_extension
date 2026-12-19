@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "AdBlock VN — Ad Blocker",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "Blocks ads and trackers: EasyList network rules, ad element hiding, allowlist and custom filters.",
   "minimum_chrome_version": "120",
   "permissions": [
@@ -33,6 +33,18 @@
   },
   "options_page": "options/options.html",
   "content_scripts": [
+    {
+      "matches": [
+        "*://*.youtube.com/*",
+        "*://*.youtube-nocookie.com/*"
+      ],
+      "js": [
+        "content/youtube-ads.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": true,
+      "world": "MAIN"
+    },
     {
       "matches": [
         "<all_urls>"

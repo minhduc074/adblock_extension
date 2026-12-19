@@ -139,7 +139,21 @@ async function main() {
     assert.ok(styleText.includes('ytd-ad-slot-renderer'), 'style must include YouTube selectors');
     assert.ok(styleText.includes('.video-ads'), 'style must include .video-ads');
     assert.ok(styleText.includes('ytd-in-feed-ad-layout-renderer'), 'style must include feed ad selector');
+    assert.ok(styleText.includes('.ytp-ad-underlay'), 'style must include underlay ad selector');
     console.log('1. YouTube selectors injected OK');
+
+    const stripper = await pageCdp.eval(`(() => {
+      const pr = window.ytInitialPlayerResponse;
+      const adKeys = pr
+        ? ['adPlacements', 'adSlots', 'playerAds', 'adBreakHeartbeatParams'].filter((k) => k in pr)
+        : [];
+      return { hasPr: !!pr, adKeys, fetchHook: String(window.fetch).includes('isPlayerUrl') };
+    })()`);
+    assert.ok(stripper.fetchHook, 'YouTube MAIN-world fetch hook must be installed');
+    if (stripper.hasPr) {
+      assert.deepEqual(stripper.adKeys, [], 'initial player response must have ad fields stripped');
+    }
+    console.log('1b. YouTube ad response stripper OK:', JSON.stringify(stripper));
 
     const hiddenCheck = await pageCdp.eval(`(() => {
       const fake = document.createElement('ytd-ad-slot-renderer');
@@ -151,7 +165,10 @@ async function main() {
       return { display, videoAds: videoAds ? getComputedStyle(videoAds).display : null };
     })()`);
     assert.equal(hiddenCheck.display, 'none', 'ytd-ad-slot-renderer must be hidden');
-    assert.equal(hiddenCheck.videoAds, 'none', '.video-ads must be hidden');
+    assert.ok(
+      hiddenCheck.videoAds === null || hiddenCheck.videoAds === 'none',
+      '.video-ads must be hidden or absent'
+    );
     console.log('2. YouTube cosmetic hide OK');
 
     // Simulate a video ad: add ad-showing class + a fake skip button.

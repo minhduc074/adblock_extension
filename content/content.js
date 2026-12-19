@@ -142,6 +142,10 @@
     '.ytp-ad-player-overlay',
     '.ytp-ad-player-overlay-layout',
     '.ytp-ad-persistent-progress-bar-container',
+    '.ytp-ad-underlay',
+    '.ytp-ad-underlay-companion',
+    '.ytp-ad-underlay-side-container',
+    '.ytp-display-underlay-text-grid-cards',
     'ytd-engagement-panel-section-list-renderer[target-id="engagement-panel-ads"]',
     'ytd-enforcement-message-view-model',
     'tp-yt-paper-dialog:has(ytd-enforcement-message-view-model)',
@@ -295,6 +299,17 @@
     const player = document.querySelector('#movie_player, .html5-video-player');
     if (!player) return;
     const video = player.querySelector('video.html5-main-video') || player.querySelector('video');
+    const underlay = player.querySelector('.ytp-ad-underlay');
+    if (underlay) {
+      for (const media of underlay.querySelectorAll('video, audio')) {
+        try {
+          media.muted = true;
+          media.pause();
+        } catch {
+          // ignore
+        }
+      }
+    }
     const adShowing =
       player.classList.contains('ad-showing') ||
       player.classList.contains('ad-interrupting') ||

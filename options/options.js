@@ -46,7 +46,7 @@ function fillForm() {
   $('allowlistInput').value = (settings.allowlist || []).join('\n');
   $('filtersInput').value = settings.customFilters || '';
   $('totalBlocked').textContent = numberFmt.format(state.totalBlocked || 0);
-  $('versionBadge').textContent = `v${state.version || '1.0.4'}`;
+  $('versionBadge').textContent = `v${state.version || '1.0.5'}`;
   updateLineCounts();
 }
 

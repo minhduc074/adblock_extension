@@ -244,9 +244,77 @@ async function testContentSelectors() {
     '.site-header-promo',
     'ytd-ad-slot-renderer',
     '.video-ads',
+    '.ytp-ad-underlay',
+    '.ytp-ad-underlay-companion',
+    '.ytp-display-underlay-text-grid-cards',
   ]) {
     assert.ok(content.includes(selector), `content.js must include selector ${selector}`);
   }
+}
+
+async function testYouTubeAdStripper() {
+  const code = await fs.readFile(path.join(ROOT, 'content', 'youtube-ads.js'), 'utf8');
+  const payload = {
+    adPlacements: [{ adPlacementRenderer: {} }],
+    adSlots: [{ adSlotRenderer: {} }],
+    playerAds: [{ playerLegacyDesktopWatchAdsRenderer: {} }],
+    adBreakHeartbeatParams: 'heartbeat',
+    playerConfig: {
+      adPlacementConfig: { kind: 'AD_PLACEMENT_KIND_START' },
+      adSignalsConfig: { adsSignal: 1 },
+      other: 1,
+    },
+    playerResponse: { adPlacements: [1], streamingData: { ok: true } },
+    videoDetails: { videoId: 'abc' },
+  };
+  const sandbox = {
+    console,
+    JSON,
+    Object,
+    Array,
+    Number,
+    String,
+    RegExp,
+    Promise,
+    URL,
+    Headers,
+    Response,
+  };
+  sandbox.window = sandbox;
+  sandbox.fetch = async (url) =>
+    new Response(JSON.stringify(payload), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    });
+  vm.createContext(sandbox);
+  vm.runInContext(code, sandbox, { filename: 'youtube-ads.js' });
+
+  sandbox.window.ytInitialPlayerResponse = JSON.parse(JSON.stringify(payload));
+  const initial = sandbox.window.ytInitialPlayerResponse;
+  for (const key of ['adPlacements', 'adSlots', 'playerAds', 'adBreakHeartbeatParams']) {
+    assert.ok(!(key in initial), `ytInitialPlayerResponse must not have ${key}`);
+  }
+  assert.ok(!('adPlacementConfig' in initial.playerConfig));
+  assert.equal(initial.playerConfig.other, 1);
+  assert.equal(initial.videoDetails.videoId, 'abc');
+
+  const response = await sandbox.window.fetch('https://www.youtube.com/youtubei/v1/player?key=x');
+  const data = await response.json();
+  for (const key of ['adPlacements', 'adSlots', 'playerAds', 'adBreakHeartbeatParams']) {
+    assert.ok(!(key in data), `player fetch response must not have ${key}`);
+  }
+  assert.ok(!('adPlacements' in data.playerResponse));
+  assert.equal(data.videoDetails.videoId, 'abc');
+
+  const adBreak = await sandbox.window.fetch(
+    'https://www.youtube.com/youtubei/v1/player/ad_break?key=x'
+  );
+  const adBreakData = await adBreak.json();
+  assert.ok(!('adSlots' in adBreakData), 'ad_break response must not have adSlots');
+
+  const other = await sandbox.window.fetch('https://www.youtube.com/youtubei/v1/browse?key=x');
+  const otherData = await other.json();
+  assert.ok('adPlacements' in otherData, 'non-player responses must not be modified');
 }
 
 const api = await loadWorker();
@@ -254,5 +322,6 @@ testParser(api);
 testDomains(api);
 const ruleCount = await testStaticRules();
 await testContentSelectors();
+await testYouTubeAdStripper();
 await testHtmlIds();
 console.log(`OK: parser, domains, ${ruleCount} static rules, HTML ids match JS`);
