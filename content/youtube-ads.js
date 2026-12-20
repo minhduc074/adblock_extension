@@ -1,10 +1,13 @@
 (() => {
   'use strict';
 
-  // Runs in the page's MAIN world at document_start. Strips ad scheduling data
-  // (adPlacements, adSlots, playerAds) from YouTube player responses before the
-  // player sees it. This prevents live side-by-side/underlay ads (which have no
-  // skip button) and other video ads from being scheduled at all.
+  // Runs in the page's MAIN world at document_start. Strips the adSlots
+  // schedule (live side-by-side/underlay ads, which have no skip button) from
+  // YouTube player responses before the player sees them.
+  // Only adSlots is removed: stripping adPlacements, playerAds or
+  // adBreakHeartbeatParams makes YouTube hold playback on a black screen while
+  // the player waits for an ad it can no longer schedule. Regular video ads are
+  // skipped by content.js instead.
   if (window.__adblockVnYtAdsPatched) return;
   try {
     Object.defineProperty(window, '__adblockVnYtAdsPatched', { value: true });
@@ -12,7 +15,7 @@
     window.__adblockVnYtAdsPatched = true;
   }
 
-  const AD_KEYS = ['adPlacements', 'adSlots', 'playerAds', 'adBreakHeartbeatParams'];
+  const AD_KEYS = ['adSlots'];
   const PLAYER_URL_RE = /\/youtubei\/v1\/(?:player|get_watch)(?:\/|\?|$)/;
 
   function stripAds(value, depth = 0) {
@@ -39,18 +42,6 @@
         changed = true;
       } catch {
         // ignore
-      }
-    }
-    if (value.playerConfig && typeof value.playerConfig === 'object') {
-      for (const key of ['adPlacementConfig', 'adSignalsConfig']) {
-        if (Object.prototype.hasOwnProperty.call(value.playerConfig, key)) {
-          try {
-            delete value.playerConfig[key];
-            changed = true;
-          } catch {
-            // ignore
-          }
-        }
       }
     }
     for (const key of Object.keys(value)) {

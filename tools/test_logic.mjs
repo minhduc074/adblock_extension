@@ -264,7 +264,7 @@ async function testYouTubeAdStripper() {
       adSignalsConfig: { adsSignal: 1 },
       other: 1,
     },
-    playerResponse: { adPlacements: [1], streamingData: { ok: true } },
+    playerResponse: { adPlacements: [1], adSlots: [{ adSlotRenderer: {} }], streamingData: { ok: true } },
     videoDetails: { videoId: 'abc' },
   };
   const sandbox = {
@@ -289,21 +289,27 @@ async function testYouTubeAdStripper() {
   vm.createContext(sandbox);
   vm.runInContext(code, sandbox, { filename: 'youtube-ads.js' });
 
+  // Only adSlots is stripped: removing adPlacements/playerAds/
+  // adBreakHeartbeatParams makes YouTube hold playback on a black screen.
+  const keptKeys = ['adPlacements', 'playerAds', 'adBreakHeartbeatParams'];
   sandbox.window.ytInitialPlayerResponse = JSON.parse(JSON.stringify(payload));
   const initial = sandbox.window.ytInitialPlayerResponse;
-  for (const key of ['adPlacements', 'adSlots', 'playerAds', 'adBreakHeartbeatParams']) {
-    assert.ok(!(key in initial), `ytInitialPlayerResponse must not have ${key}`);
+  assert.ok(!('adSlots' in initial), 'ytInitialPlayerResponse must not have adSlots');
+  for (const key of keptKeys) {
+    assert.ok(key in initial, `ytInitialPlayerResponse must keep ${key}`);
   }
-  assert.ok(!('adPlacementConfig' in initial.playerConfig));
+  assert.ok('adPlacementConfig' in initial.playerConfig);
   assert.equal(initial.playerConfig.other, 1);
   assert.equal(initial.videoDetails.videoId, 'abc');
 
   const response = await sandbox.window.fetch('https://www.youtube.com/youtubei/v1/player?key=x');
   const data = await response.json();
-  for (const key of ['adPlacements', 'adSlots', 'playerAds', 'adBreakHeartbeatParams']) {
-    assert.ok(!(key in data), `player fetch response must not have ${key}`);
+  assert.ok(!('adSlots' in data), 'player fetch response must not have adSlots');
+  assert.ok(!('adSlots' in data.playerResponse), 'nested playerResponse must not have adSlots');
+  for (const key of keptKeys) {
+    assert.ok(key in data, `player fetch response must keep ${key}`);
   }
-  assert.ok(!('adPlacements' in data.playerResponse));
+  assert.ok('adPlacements' in data.playerResponse);
   assert.equal(data.videoDetails.videoId, 'abc');
 
   const adBreak = await sandbox.window.fetch(
@@ -314,7 +320,7 @@ async function testYouTubeAdStripper() {
 
   const other = await sandbox.window.fetch('https://www.youtube.com/youtubei/v1/browse?key=x');
   const otherData = await other.json();
-  assert.ok('adPlacements' in otherData, 'non-player responses must not be modified');
+  assert.ok('adSlots' in otherData, 'non-player responses must not be modified');
 }
 
 const api = await loadWorker();

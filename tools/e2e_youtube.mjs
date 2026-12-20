@@ -144,14 +144,12 @@ async function main() {
 
     const stripper = await pageCdp.eval(`(() => {
       const pr = window.ytInitialPlayerResponse;
-      const adKeys = pr
-        ? ['adPlacements', 'adSlots', 'playerAds', 'adBreakHeartbeatParams'].filter((k) => k in pr)
-        : [];
+      const adKeys = pr ? ['adSlots'].filter((k) => k in pr) : [];
       return { hasPr: !!pr, adKeys, fetchHook: String(window.fetch).includes('isPlayerUrl') };
     })()`);
     assert.ok(stripper.fetchHook, 'YouTube MAIN-world fetch hook must be installed');
     if (stripper.hasPr) {
-      assert.deepEqual(stripper.adKeys, [], 'initial player response must have ad fields stripped');
+      assert.deepEqual(stripper.adKeys, [], 'initial player response must have adSlots stripped');
     }
     console.log('1b. YouTube ad response stripper OK:', JSON.stringify(stripper));
 
