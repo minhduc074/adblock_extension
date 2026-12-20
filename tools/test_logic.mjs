@@ -148,9 +148,17 @@ function testParser(api) {
   assert.equal(summary.skipped, 1);
 
   const allowRules = rules.filter((r) => r.id >= 90000);
-  assert.equal(allowRules.length, 3, '2 allowlist + 1 exception');
-  for (const rule of allowRules) {
-    assert.equal(rule.action.type, 'allowAllRequests');
+  const probeAllowRules = allowRules.filter(
+    (r) => r.action.type === 'allow' && r.condition.initiatorDomains?.includes('youtube.com')
+  );
+  assert.equal(probeAllowRules.length, 8, 'YouTube detection probe allow rules');
+  for (const rule of probeAllowRules) {
+    assert.ok(rule.priority > 1, 'probe allow rule priority must beat block rules');
+    assert.ok(rule.condition.urlFilter);
+  }
+  const mainFrameAllowRules = allowRules.filter((r) => r.action.type === 'allowAllRequests');
+  assert.equal(mainFrameAllowRules.length, 3, '2 allowlist + 1 exception');
+  for (const rule of mainFrameAllowRules) {
     assert.equal(rule.condition.resourceTypes[0], 'main_frame');
     assert.ok(rule.priority > 1);
   }
@@ -166,9 +174,11 @@ function testParser(api) {
     allowlist: [],
     customFilters: '@@||cdn.example.com/lib.js',
   });
-  const allowRule = rules2.find((r) => r.action.type === 'allow');
+  const allowRule = rules2.find(
+    (r) => r.action.type === 'allow' && r.condition.urlFilter === '||cdn.example.com/lib.js'
+  );
   assert.ok(allowRule, 'path exception must use allow action');
-  assert.equal(allowRule.condition.urlFilter, '||cdn.example.com/lib.js');
+  assert.equal(allowRule.priority, 20);
 }
 
 function testDomains(api) {
@@ -279,6 +289,7 @@ async function testYouTubeAdStripper() {
     URL,
     Headers,
     Response,
+    Request,
   };
   sandbox.window = sandbox;
   sandbox.fetch = async (url) =>
@@ -289,12 +300,28 @@ async function testYouTubeAdStripper() {
   vm.createContext(sandbox);
   vm.runInContext(code, sandbox, { filename: 'youtube-ads.js' });
 
-  // Only adSlots is stripped: removing adPlacements/playerAds/
-  // adBreakHeartbeatParams makes YouTube hold playback on a black screen.
-  const keptKeys = ['adPlacements', 'playerAds', 'adBreakHeartbeatParams'];
+  // adSlots is removed and adPlacements is replaced with a harmless START
+  // placeholder (YouTube cross-checks SABR preroll context against it). Other
+  // keys are kept: removing them makes YouTube hold playback on a black screen.
+  const keptKeys = ['playerAds', 'adBreakHeartbeatParams'];
+  const assertPlaceholder = (value, label) => {
+    assert.ok(Array.isArray(value.adPlacements), `${label} must keep adPlacements array`);
+    assert.equal(value.adPlacements.length, 1, `${label} adPlacements must have one placeholder`);
+    const placement = value.adPlacements[0].adPlacementRenderer;
+    assert.equal(
+      placement.config.adPlacementConfig.kind,
+      'AD_PLACEMENT_KIND_START',
+      `${label} placeholder must be AD_PLACEMENT_KIND_START`
+    );
+    assert.ok(
+      'clientForecastingAdRenderer' in placement.renderer,
+      `${label} placeholder must use clientForecastingAdRenderer`
+    );
+  };
   sandbox.window.ytInitialPlayerResponse = JSON.parse(JSON.stringify(payload));
   const initial = sandbox.window.ytInitialPlayerResponse;
   assert.ok(!('adSlots' in initial), 'ytInitialPlayerResponse must not have adSlots');
+  assertPlaceholder(initial, 'ytInitialPlayerResponse');
   for (const key of keptKeys) {
     assert.ok(key in initial, `ytInitialPlayerResponse must keep ${key}`);
   }
@@ -306,10 +333,11 @@ async function testYouTubeAdStripper() {
   const data = await response.json();
   assert.ok(!('adSlots' in data), 'player fetch response must not have adSlots');
   assert.ok(!('adSlots' in data.playerResponse), 'nested playerResponse must not have adSlots');
+  assertPlaceholder(data, 'player fetch response');
+  assertPlaceholder(data.playerResponse, 'nested playerResponse');
   for (const key of keptKeys) {
     assert.ok(key in data, `player fetch response must keep ${key}`);
   }
-  assert.ok('adPlacements' in data.playerResponse);
   assert.equal(data.videoDetails.videoId, 'abc');
 
   const adBreak = await sandbox.window.fetch(
@@ -321,6 +349,16 @@ async function testYouTubeAdStripper() {
   const other = await sandbox.window.fetch('https://www.youtube.com/youtubei/v1/browse?key=x');
   const otherData = await other.json();
   assert.ok('adSlots' in otherData, 'non-player responses must not be modified');
+
+  // data: Request bait with a spoofed /player url must not be rewritten.
+  const bait = new Request('data:application/json,%7B%22adSlots%22%3A%5B1%5D%7D');
+  Object.defineProperty(bait, 'url', {
+    get() {
+      return 'https://www.youtube.com/youtubei/v1/player?key=x';
+    },
+  });
+  const baitData = await (await sandbox.window.fetch(bait)).json();
+  assert.ok('adSlots' in baitData, 'data: Request bait must not be modified');
 }
 
 const api = await loadWorker();

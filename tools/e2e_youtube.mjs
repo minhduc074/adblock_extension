@@ -140,36 +140,83 @@ async function main() {
     assert.ok(styleText.includes('.video-ads'), 'style must include .video-ads');
     assert.ok(styleText.includes('ytd-in-feed-ad-layout-renderer'), 'style must include feed ad selector');
     assert.ok(styleText.includes('.ytp-ad-underlay'), 'style must include underlay ad selector');
+    assert.ok(styleText.includes('ytd-app #masthead-ad'), 'YouTube hide rules must be scoped to ytd-app');
+    assert.ok(
+      !styleText.includes('ytd-enforcement-message-view-model'),
+      'must not hide the enforcement message dialog'
+    );
     console.log('1. YouTube selectors injected OK');
 
     const stripper = await pageCdp.eval(`(() => {
       const pr = window.ytInitialPlayerResponse;
       const adKeys = pr ? ['adSlots'].filter((k) => k in pr) : [];
-      return { hasPr: !!pr, adKeys, fetchHook: String(window.fetch).includes('isPlayerUrl') };
+      const placements = pr && Array.isArray(pr.adPlacements)
+        ? pr.adPlacements.map((p) => ({
+            kind: p?.adPlacementRenderer?.config?.adPlacementConfig?.kind,
+            renderer: Object.keys(p?.adPlacementRenderer?.renderer || {})[0],
+          }))
+        : null;
+      return {
+        hasPr: !!pr,
+        adKeys,
+        placements,
+        fetchHook: String(window.fetch).includes('isPlayerUrl'),
+      };
     })()`);
     assert.ok(stripper.fetchHook, 'YouTube MAIN-world fetch hook must be installed');
     if (stripper.hasPr) {
       assert.deepEqual(stripper.adKeys, [], 'initial player response must have adSlots stripped');
+      if (stripper.placements) {
+        for (const placement of stripper.placements) {
+          assert.equal(
+            placement.kind,
+            'AD_PLACEMENT_KIND_START',
+            'adPlacements must be replaced with a START placeholder'
+          );
+          assert.equal(
+            placement.renderer,
+            'clientForecastingAdRenderer',
+            'adPlacements placeholder must use clientForecastingAdRenderer'
+          );
+        }
+      }
     }
     console.log('1b. YouTube ad response stripper OK:', JSON.stringify(stripper));
 
     const hiddenCheck = await pageCdp.eval(`(() => {
-      const fake = document.createElement('ytd-ad-slot-renderer');
-      fake.id = 'fake-ad-slot';
-      document.body.appendChild(fake);
-      const display = getComputedStyle(fake).display;
-      fake.remove();
+      const app = document.querySelector('ytd-app');
+      const real = document.createElement('ytd-ad-slot-renderer');
+      real.id = 'fake-ad-slot';
+      app.appendChild(real);
+      const insideDisplay = getComputedStyle(real).display;
+      real.remove();
+      const bait = document.createElement('ytd-ad-slot-renderer');
+      bait.id = 'fake-ad-bait';
+      document.body.appendChild(bait);
+      const baitDisplay = getComputedStyle(bait).display;
+      bait.remove();
       const videoAds = document.querySelector('.video-ads');
-      return { display, videoAds: videoAds ? getComputedStyle(videoAds).display : null };
+      return {
+        insideDisplay,
+        baitDisplay,
+        videoAds: videoAds ? getComputedStyle(videoAds).display : null,
+      };
     })()`);
-    assert.equal(hiddenCheck.display, 'none', 'ytd-ad-slot-renderer must be hidden');
+    assert.equal(hiddenCheck.insideDisplay, 'none', 'real ytd-ad-slot-renderer inside ytd-app must be hidden');
+    assert.notEqual(
+      hiddenCheck.baitDisplay,
+      'none',
+      'ad bait appended to document.body must not be hidden'
+    );
     assert.ok(
       hiddenCheck.videoAds === null || hiddenCheck.videoAds === 'none',
       '.video-ads must be hidden or absent'
     );
     console.log('2. YouTube cosmetic hide OK');
 
-    // Simulate a video ad: add ad-showing class + a fake skip button.
+    // Simulate a video ad: add ad-showing class + a fake skip button. The
+    // extension must NOT click the skip button or seek the ad (YouTube detects
+    // untrusted clicks and ad seeking/fast-forwarding and blocks playback).
     const setup = await pageCdp.eval(`(() => {
       const player = document.querySelector('#movie_player');
       const video = player.querySelector('video');
@@ -195,12 +242,12 @@ async function main() {
         adShowing: player.classList.contains('ad-showing')
       };
     })()`);
-    assert.ok(afterAd.skipClicked, 'skip button must be clicked');
+    assert.equal(afterAd.skipClicked, false, 'skip button must not be clicked');
     assert.ok(
-      afterAd.currentTime >= afterAd.duration - 1.5,
-      `ad video must be seeked to the end (currentTime=${afterAd.currentTime}, duration=${afterAd.duration})`
+      afterAd.currentTime < 1,
+      `ad video must not be seeked (currentTime=${afterAd.currentTime})`
     );
-    console.log('3. YouTube ad skip OK:', JSON.stringify(afterAd));
+    console.log('3. YouTube ad not interacted with OK:', JSON.stringify(afterAd));
 
     // Remove simulation: content video must not be seeked.
     await pageCdp.eval(`(() => {

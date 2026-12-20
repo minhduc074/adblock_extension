@@ -147,8 +147,6 @@
     '.ytp-ad-underlay-side-container',
     '.ytp-display-underlay-text-grid-cards',
     'ytd-engagement-panel-section-list-renderer[target-id="engagement-panel-ads"]',
-    'ytd-enforcement-message-view-model',
-    'tp-yt-paper-dialog:has(ytd-enforcement-message-view-model)',
   ];
 
   const YOUTUBE_HOST_RE = /(^|\.)(youtube\.com|youtube-nocookie\.com)$/i;
@@ -158,10 +156,7 @@
   let observer = null;
   let scanTimer = null;
   let youtubeTimer = null;
-  let lastAdSeekAt = 0;
   const counted = new WeakSet();
-  // Last finite duration seen while no ad was showing, keyed by player element.
-  const contentDurations = new WeakMap();
 
   function stripWww(host) {
     return host.startsWith('www.') && host.length > 4 ? host.slice(4) : host;
@@ -249,12 +244,13 @@
 
   function scan() {
     if (!shouldRun() || !activeSelectors.length) return;
+    const scope = isYouTubeFrame() ? 'ytd-app ' : '';
     let added = 0;
     for (const selector of activeSelectors) {
       if (!isSafeSelector(selector)) continue;
       let elements;
       try {
-        elements = document.querySelectorAll(selector);
+        elements = document.querySelectorAll(scope + selector);
       } catch {
         continue;
       }
@@ -282,85 +278,24 @@
     return YOUTUBE_HOST_RE.test(location.hostname || '');
   }
 
-  function isLiveYouTubePlayer(player) {
-    if (player.querySelector('.ytp-live, .ytp-live-badge-is-livehead')) return true;
-    const badge = player.querySelector('.ytp-live-badge');
-    if (!badge) return false;
-    try {
-      return getComputedStyle(badge).display !== 'none';
-    } catch {
-      return false;
-    }
-  }
-
-  // Skip YouTube video ads: seek the ad video to the end and click the skip button if present.
+  // YouTube detects synthetic skip-button clicks and ad seeking/fast-forwarding
+  // (event.isTrusted, ad progress vs wall clock) and then blocks playback. Only
+  // mute/pause media inside the live underlay ad panel; never click, seek or
+  // speed up the main player. Anchor everything to #movie_player inside ytd-app
+  // so YouTube's decoy player elements appended to document.body are ignored.
   function skipYouTubeAds() {
     if (!isYouTubeFrame() || !shouldRun()) return;
-    const player = document.querySelector('#movie_player, .html5-video-player');
+    const player = document.querySelector('ytd-app #movie_player');
     if (!player) return;
-    const video = player.querySelector('video.html5-main-video') || player.querySelector('video');
     const underlay = player.querySelector('.ytp-ad-underlay');
-    if (underlay) {
-      for (const media of underlay.querySelectorAll('video, audio')) {
-        try {
-          media.muted = true;
-          media.pause();
-        } catch {
-          // ignore
-        }
-      }
-    }
-    const adShowing =
-      player.classList.contains('ad-showing') ||
-      player.classList.contains('ad-interrupting') ||
-      !!player.querySelector('.ytp-ad-player-overlay');
-    if (!adShowing) {
-      if (video && Number.isFinite(video.duration) && video.duration > 0) {
-        contentDurations.set(player, video.duration);
-      }
-      return;
-    }
-
-    const skipButton = player.querySelector(
-      '.ytp-ad-skip-button, .ytp-ad-skip-button-modern, .ytp-skip-ad-button, .ytp-ad-skip-button-container button, button.ytp-skip-ad-button'
-    );
-    if (skipButton) {
+    if (!underlay) return;
+    for (const media of underlay.querySelectorAll('video, audio')) {
       try {
-        skipButton.click();
+        media.muted = true;
+        media.pause();
       } catch {
         // ignore
       }
-    }
-
-    const closeButton = player.querySelector(
-      '.ytp-ad-overlay-close-button, .ytp-ad-overlay-close-container'
-    );
-    if (closeButton) {
-      try {
-        closeButton.click();
-      } catch {
-        // ignore
-      }
-    }
-
-    if (!video || video.ended || video.seeking) return;
-    try {
-      const duration = video.duration;
-      if (!Number.isFinite(duration) || duration <= 0) return;
-      if (video.currentTime >= duration - 0.1) return;
-      // Live streams report the stream uptime as the video duration. Seeking to
-      // it makes YouTube reload the live stream in a loop, so only seek when the
-      // element is playing a separate ad clip (shorter than the live duration).
-      if (isLiveYouTubePlayer(player)) {
-        const contentDuration = contentDurations.get(player) || 0;
-        if (!contentDuration || duration >= contentDuration - 1) return;
-      }
-      const now = Date.now();
-      if (now - lastAdSeekAt < 1000) return;
-      lastAdSeekAt = now;
-      video.currentTime = Math.max(0, duration - 0.05);
-    } catch {
-      // ignore
     }
   }
 
@@ -386,7 +321,10 @@
       .map((rule) => rule.selector);
     const youtube = isYouTubeFrame() ? YOUTUBE_SELECTORS : [];
     activeSelectors = GENERIC_SELECTORS.concat(youtube, custom).filter(isSafeSelector);
-    const css = activeSelectors.map((selector) => `${selector}{display:none!important}`).join('\n');
+    // Scope hide rules inside ytd-app: YouTube appends synthetic ad bait trees
+    // directly to document.body and flags blockers that hide them.
+    const scope = isYouTubeFrame() ? 'ytd-app ' : '';
+    const css = activeSelectors.map((selector) => `${scope}${selector}{display:none!important}`).join('\n');
     injectStyle(css);
     scheduleScan(0);
   }

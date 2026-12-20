@@ -161,10 +161,16 @@ async function main() {
     // 1. Static ruleset + dynamic rules initially
     const enabled = await swCdp.eval('chrome.declarativeNetRequest.getEnabledRulesets()');
     assert.deepEqual(enabled, ['easylist'], 'easylist ruleset must be enabled');
-    const dynCount = await swCdp.eval(
-      'chrome.declarativeNetRequest.getDynamicRules().then((r) => r.length)'
+    const dynInitial = JSON.parse(
+      await swCdp.eval(
+        'chrome.declarativeNetRequest.getDynamicRules().then((r) => JSON.stringify(r))'
+      )
     );
-    assert.equal(dynCount, 0, 'dynamic rules must start empty');
+    assert.equal(dynInitial.length, 8, 'dynamic rules must start with 8 YouTube probe allow rules');
+    for (const rule of dynInitial) {
+      assert.equal(rule.action.type, 'allow');
+      assert.ok(rule.condition.initiatorDomains.includes('youtube.com'));
+    }
     const manifestName = await swCdp.eval('chrome.runtime.getManifest().name');
     assert.match(manifestName, /AdBlock VN/);
     console.log('1. Static ruleset OK:', enabled);
@@ -203,9 +209,10 @@ async function main() {
       'chrome.declarativeNetRequest.getDynamicRules().then((r) => JSON.stringify(r))'
     );
     const dyn = JSON.parse(dynRules);
-    assert.equal(dyn.length, 1);
-    assert.equal(dyn[0].action.type, 'block');
-    assert.equal(dyn[0].condition.urlFilter, 'blocked-by-filter.js');
+    const customBlockRules = dyn.filter((r) => r.action.type === 'block');
+    assert.equal(customBlockRules.length, 1);
+    assert.equal(customBlockRules[0].condition.urlFilter, 'blocked-by-filter.js');
+    assert.equal(dyn.length, 9, '8 probe allow rules + 1 custom block rule');
 
     // 3. Test page: content script hides ads + DNR blocks script
     const pageTarget = await openTab(`http://localhost:${PAGE_PORT}/`);

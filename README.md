@@ -4,7 +4,7 @@ Manifest V3 extension for Chrome / Edge / Cốc Cốc / Brave that blocks ads an
 
 - **Network blocking** via `declarativeNetRequest` with a ruleset generated from **EasyList** (28,500 domain rules plus major Vietnamese ad networks such as Admicro, Eclick, AdFlex, Ants).
 - **Ad element hiding** (cosmetic filtering) via content script: AdSense, ad network iframes, Taboola/Outbrain widgets, `.ad-banner`, `.ad-container` frames, Revive Adserver slots and more.
-- **YouTube**: hides masthead/feed/Shorts/companion ads, automatically skips video ads (seeks the ad to the end and clicks the Skip button when present) and hides the ad blocker detection dialog.
+- **YouTube**: hides masthead/feed/Shorts/companion ads inside the app (scoped to `ytd-app`), removes ad scheduling data from player responses (`adSlots` removed, `adPlacements` replaced with a harmless placeholder) and avoids YouTube's adblock-detection probes so playback is not blocked.
 - **Popup** shows status, lets you toggle blocking globally or for the current site, shows blocked counts for the page and in total, and has a reload button.
 - **Allowlist** by domain (covers subdomains too).
 - **Custom filters** with basic AdBlock syntax (domain blocking/allow rules, URL patterns, regex, per-site element hiding).

@@ -1,13 +1,18 @@
 (() => {
   'use strict';
 
-  // Runs in the page's MAIN world at document_start. Strips the adSlots
-  // schedule (live side-by-side/underlay ads, which have no skip button) from
-  // YouTube player responses before the player sees them.
-  // Only adSlots is removed: stripping adPlacements, playerAds or
-  // adBreakHeartbeatParams makes YouTube hold playback on a black screen while
-  // the player waits for an ad it can no longer schedule. Regular video ads are
-  // skipped by content.js instead.
+  // Runs in the page's MAIN world at document_start. Removes ad scheduling data
+  // from YouTube player responses before the player sees it, without tripping
+  // YouTube's anti-adblock detection:
+  // - adSlots is removed (live side-by-side/underlay ads, ad fulfillment).
+  // - adPlacements is replaced with a harmless AD_PLACEMENT_KIND_START
+  //   forecasting placeholder. YouTube cross-checks SABR preroll context
+  //   updates against a START placement (m.p_ detector) and blocks playback
+  //   when it is missing, so a placeholder must stay.
+  // - playerAds/adBreakHeartbeatParams are left untouched: removing them makes
+  //   the player wait forever for an ad it can no longer schedule.
+  // Request/Response probes (data: Request bait) and non-player URLs are
+  // ignored so the fetch wrapper itself is not detected.
   if (window.__adblockVnYtAdsPatched) return;
   try {
     Object.defineProperty(window, '__adblockVnYtAdsPatched', { value: true });
@@ -15,8 +20,37 @@
     window.__adblockVnYtAdsPatched = true;
   }
 
+  // Clear a previously persisted adblock-detection flag so YouTube re-evaluates
+  // the page instead of reusing a stale "detected" state.
+  try {
+    const raw = localStorage.getItem('adblock');
+    if (raw && raw.includes('"isDetected":true')) localStorage.removeItem('adblock');
+  } catch {
+    // ignore
+  }
+
   const AD_KEYS = ['adSlots'];
   const PLAYER_URL_RE = /\/youtubei\/v1\/(?:player|get_watch)(?:\/|\?|$)/;
+  const requestUrlGetter =
+    typeof Request === 'function' && Request.prototype
+      ? Object.getOwnPropertyDescriptor(Request.prototype, 'url')?.get
+      : null;
+
+  function makePlaceholder() {
+    return {
+      adPlacementRenderer: {
+        config: {
+          adPlacementConfig: {
+            kind: 'AD_PLACEMENT_KIND_START',
+            adTimeOffset: { offsetStartMilliseconds: '0', offsetEndMilliseconds: '-1' },
+            hideCueRangeMarker: true,
+          },
+        },
+        renderer: { clientForecastingAdRenderer: {} },
+        adSlotLoggingData: {},
+      },
+    };
+  }
 
   function stripAds(value, depth = 0) {
     if (!value || typeof value !== 'object' || depth > 6) return false;
@@ -26,6 +60,12 @@
         if (stripAds(value[i], depth + 1)) changed = true;
       }
       return changed;
+    }
+    if (Object.prototype.hasOwnProperty.call(value, 'adPlacements')) {
+      if (Array.isArray(value.adPlacements) && value.adPlacements.length > 0) {
+        value.adPlacements = [makePlaceholder()];
+        changed = true;
+      }
     }
     for (const key of AD_KEYS) {
       if (!Object.prototype.hasOwnProperty.call(value, key)) continue;
@@ -45,7 +85,7 @@
       }
     }
     for (const key of Object.keys(value)) {
-      if (AD_KEYS.includes(key)) continue;
+      if (AD_KEYS.includes(key) || key === 'adPlacements') continue;
       if (stripAds(value[key], depth + 1)) changed = true;
     }
     return changed;
@@ -71,6 +111,19 @@
 
   function isPlayerUrl(url) {
     return typeof url === 'string' && PLAYER_URL_RE.test(url);
+  }
+
+  function fetchUrlOf(input) {
+    if (typeof input === 'string') return input;
+    if (input && typeof input === 'object') {
+      if (typeof Request === 'function' && input instanceof Request) {
+        const trueUrl = requestUrlGetter ? requestUrlGetter.call(input) : input.url;
+        if (!/^https?:/i.test(trueUrl || '')) return '';
+        return trueUrl;
+      }
+      return input.url || input.href || '';
+    }
+    return '';
   }
 
   function rewriteResponse(response) {
@@ -107,12 +160,7 @@
   const originalFetch = window.fetch;
   if (typeof originalFetch === 'function') {
     window.fetch = function (input, init) {
-      const url =
-        typeof input === 'string'
-          ? input
-          : input && typeof input === 'object'
-            ? input.url || input.href || ''
-            : '';
+      const url = fetchUrlOf(input);
       const result = originalFetch.apply(this, arguments);
       if (!isPlayerUrl(url)) return result;
       return result.then(rewriteResponse);

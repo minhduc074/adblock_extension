@@ -20,6 +20,20 @@ const MAX_DYNAMIC_ALLOW_RULES = 4000;
 const DYNAMIC_RULESET_ID =
   (chrome.declarativeNetRequest && chrome.declarativeNetRequest.DYNAMIC_RULESET_ID) || '_dynamic';
 
+// YouTube's anti-adblock checks probe these URLs and treat blocked/failed
+// responses as adblocking (pagead/id, ad_status.js, atr/qoe/ad_companion).
+// Allow them on YouTube pages so only the real ad requests stay blocked.
+const YOUTUBE_PROBE_ALLOW_FILTERS = [
+  '||doubleclick.net/pagead/id',
+  '||doubleclick.net/instream/ad_status.js',
+  '||youtube.com/ad_companion',
+  '||youtube.com/api/stats/atr',
+  '||youtube.com/api/stats/qoe',
+  '||youtube.com/ptracking',
+  '||google.com/pagead/lvz',
+  '||google.com.vn/pagead/lvz',
+];
+
 const DOMAIN_RE = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
 
 const RESOURCE_TYPE_MAP = {
@@ -247,6 +261,21 @@ function buildDynamicRules(settings) {
       priority: 1000,
       action: { type: 'allowAllRequests' },
       condition: { urlFilter: `||${host}^`, resourceTypes: ['main_frame'] },
+    });
+    allowRuleCount++;
+  }
+
+  for (const urlFilter of YOUTUBE_PROBE_ALLOW_FILTERS) {
+    if (allowRuleCount >= MAX_DYNAMIC_ALLOW_RULES) break;
+    rules.push({
+      id: nextAllowId++,
+      priority: 900,
+      action: { type: 'allow' },
+      condition: {
+        urlFilter,
+        initiatorDomains: ['youtube.com', 'youtube-nocookie.com'],
+        resourceTypes: ['script', 'xmlhttprequest', 'other'],
+      },
     });
     allowRuleCount++;
   }
